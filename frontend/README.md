@@ -1,43 +1,36 @@
-# Frontend: Capit@l Humano
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-Aplicación web del TP de DDS/DESO (gestión de evaluaciones de perfiles),
-basada en el frontend de referencia `capital-humano-front` del proyecto TP-Dise-o.
+## Getting Started
 
-## Stack
+First, run the development server:
 
-- Next.js 16 (App Router, Turbopack) + React 19 + TypeScript
-- Tailwind CSS v4
-- ESLint
-
-## Correr en desarrollo
-
-```sh
-npm install
+```bash
 npm run dev
+# or
+yarn dev
+# or
+pnpm dev
+# or
+bun dev
 ```
 
-Abre [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-La app funciona en modo mock (`MockApiClient` en `src/lib/mock`), sin necesidad
-de backend. Cuando el backend Spring Boot esté disponible, la URL se configura
-con la variable `NEXT_PUBLIC_API_URL` (por defecto `http://localhost:8080/api`).
+You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-## Scripts
+This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
-- `npm run dev`: servidor de desarrollo
-- `npm run build`: build de producción
-- `npm start`: sirve el build
-- `npm run lint`: ESLint
+## Learn More
 
-## Estructura
+To learn more about Next.js, take a look at the following resources:
 
-- `src/app`: rutas App Router (home, `preguntas`, `orden-merito`)
-- `src/components`: componentes de layout
-- `src/lib/api`: contrato del cliente API para el futuro backend
-- `src/lib/mock`: implementación mock usada hasta que exista el backend
-- `src/types`: tipos de dominio
+- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 
-## Base de datos y backend
+You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-Ver [`../database/README.md`](../database/README.md) para levantar PostgreSQL
-local con Docker. El backend Spring Boot se implementa en `../Backend`.
+## Deploy on Vercel
+
+The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+
+Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

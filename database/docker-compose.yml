@@ -1,22 +1,32 @@
 services:
-  db:
-    image: postgres:16
-    container_name: capital-humano-db
+  postgres:
+    image: postgres:17
+
+    container_name: tp-postgres
+
     restart: unless-stopped
+
     environment:
       POSTGRES_DB: capital_humano
-      POSTGRES_USER: capital
-      POSTGRES_PASSWORD: capital123
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+
     ports:
-      - "5432:5432"
+      - "5433:5432"
+
     volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U capital -d capital_humano"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
+      - postgres-data:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: tp-pgadmin
+
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@tp.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+
+    ports:
+      - "5050:80"
 
 volumes:
-  pgdata:
+  postgres-data:
