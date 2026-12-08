@@ -11,6 +11,7 @@ import {
 import { cerrarSesion } from "@/services/authService";
 
 const NAV_LINKS_CONSULTOR = [
+  { href: "/consultores/competencias", label: "Competencias" },
   { href: "/consultores/evaluar-candidatos", label: "Evaluar Candidatos" },
   { href: "/consultores/preguntas", label: "Gestionar Preguntas" },
   { href: "/consultores/orden-merito", label: "Orden de Mérito" },

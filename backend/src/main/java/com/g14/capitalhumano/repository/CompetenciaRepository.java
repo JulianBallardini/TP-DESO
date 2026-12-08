@@ -80,6 +80,47 @@ public class CompetenciaRepository implements ICompetenciaDAO {
 	}
 
 	@Override
+	public boolean existePorCodigo(String codigo) {
+		Long cantidad = entityManager.createQuery(
+			"SELECT COUNT(c) " +
+			"FROM Competencia c " +
+			"WHERE UPPER(c.codigo) = UPPER(:codigo)",
+			Long.class)
+		.setParameter("codigo", codigo)
+		.getSingleResult();
+
+		return cantidad > 0;
+	}
+
+	@Override
+	public boolean existePorNombre(String nombre) {
+		Long cantidad = entityManager.createQuery(
+			"SELECT COUNT(c) " +
+			"FROM Competencia c " +
+			"WHERE UPPER(c.nombre) = UPPER(:nombre)",
+			Long.class)
+		.setParameter("nombre", nombre)
+		.getSingleResult();
+
+		return cantidad > 0;
+	}
+
+	@Override
+	public boolean existePorNombreExcluyendoCodigo(String nombre, String codigo) {
+		Long cantidad = entityManager.createQuery(
+			"SELECT COUNT(c) " +
+			"FROM Competencia c " +
+			"WHERE UPPER(c.nombre) = UPPER(:nombre) " +
+			"AND UPPER(c.codigo) <> UPPER(:codigo)",
+			Long.class)
+		.setParameter("nombre", nombre)
+		.setParameter("codigo", codigo)
+		.getSingleResult();
+
+		return cantidad > 0;
+	}
+
+	@Override
 	public boolean validarEnUso(String codigo) {
 
 		Long cantidadFactores = entityManager.createQuery(

@@ -21,7 +21,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 | **CU 01** | Autenticar usuario | ✅ (`AuthController`, `GestorAutenticacionImpl`, JWT + LDAP simulado) | ✅ (`/login`, requerido) | Completo |
 | **CU 06** | Importar candidatos | ❌ | ❌ (requerido) | Pendiente (Back + Front) |
 | **CU 09** | Dar de alta puesto | ❌ (`GestorPuestos.altaPuesto` lanza `UnsupportedOperationException`, sin `POST`) | ❌ (requerido) | Pendiente (Back + Front) |
-| **CU 13** | Dar de alta competencia | ❌ (solo consulta `GET /api/competencias`) | ➖ (no exigido en mínimo Front) | Pendiente (Back; Front opcional) |
+| **CU 13** | Dar de alta competencia | ✅ (`CompetenciaController`, `GestorCompetencias`, `POST /api/competencias`) | ✅ (`/consultores/competencias`, `/consultores/competencias/nueva`) | Completo |
 | **CU 17** | Dar de alta factor | ❌ (solo consulta `GET /api/factores` y `GET /api/competencias/{codigo}/factores`) | ➖ (no exigido en mínimo Front) | Pendiente (Back; Front opcional) |
 | **CU 20** | Gestionar preguntas | ✅ (`GET /api/preguntas`, filtros combinados) | ✅ (`/consultores/preguntas`, requerido) | Completo |
 | **CU 21** | Dar de alta pregunta | ✅ (`POST /api/preguntas`, cascada competencia/factor y ponderaciones que suman 10) | ✅ (`/consultores/preguntas/nueva`, requerido) | Completo |
@@ -51,9 +51,9 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 
 ### Pendiente para completar DESO
 
+- [x] Backend y Frontend de **CU 13 (Dar de alta competencia)** (`POST /api/competencias` y `/consultores/competencias/nueva`).
 - [ ] **CU 06 (Importar candidatos):** implementar backend (servicio, DAO/validación, endpoint) y pantalla en Next.js.
 - [ ] **CU 09 (Dar de alta puesto):** implementar `GestorPuestos.altaPuesto`, endpoint REST y pantalla en Next.js.
-- [ ] **CU 13 (Dar de alta competencia):** implementar servicio/gestor y endpoint `POST` en backend.
 - [ ] **CU 17 (Dar de alta factor):** implementar servicio/gestor y endpoint `POST` en backend.
 - [ ] **CU 24 y CU 29 en Frontend (Next.js):** construir las pantallas de gestión y alta de opciones de respuesta conectadas a `/api/opciones-respuesta`.
 - [ ] **Cuatro patrones de diseño:** seleccionar, implementar y documentar explícitamente 4 patrones de diseño adicionales (además de DAO).
@@ -131,7 +131,7 @@ docker compose up -d postgres
 - **PostgreSQL 17:** `localhost:5433` — base `capital_humano`, usuario/contraseña `postgres` / `postgres`.
 - **pgAdmin 4 (opcional):** `http://localhost:5050` — email/contraseña `admin@tp.com` / `admin`.
 
-> **Nota:** Con la configuración actual (`spring.jpa.hibernate.ddl-auto=create` y `spring.sql.init.mode=always`), el esquema de tablas y los datos iniciales (`backend/src/main/resources/data.sql`) se cargan automáticamente al iniciar el backend.
+> **Nota:** Con la configuración actual (`spring.docker.compose.enabled=true`, `spring.jpa.hibernate.ddl-auto=create` y `spring.sql.init.mode=always`), al iniciar el backend se levanta automáticamente el contenedor `postgres` (con Docker en ejecución) y se cargan el esquema y los datos iniciales (`backend/src/main/resources/data.sql`).
 
 ### 2. Backend (Spring Boot)
 
@@ -169,9 +169,63 @@ El frontend queda disponible en `http://localhost:3000`.
 
 ### Credenciales y datos de prueba (`data.sql`)
 
-- **Consultor:** usuario `ADMIN` (o `JUAN`), contraseña `admin123` (`app.ldap.enabled=false`).
-- **Candidato:** tipo y número de documento junto con la clave generada al crear una evaluación desde **CU 25**, o utilizando los cuestionarios precargados en `backend/src/main/resources/data.sql`.
-- **Puesto de prueba para CU 28:** código `P001` (`ANALISTA DE DATOS`, empresa `GRINGOTTS`).
+Al iniciar el backend con `spring.sql.init.mode=always`, [`backend/src/main/resources/data.sql`](backend/src/main/resources/data.sql) carga datos de prueba para cubrir tanto los **caminos asertivos** como los **caminos alternativos y de error** de cada caso de uso.
+
+#### Usuarios Consultores (**CU 01**)
+
+En modo desarrollo (`app.ldap.enabled=false`), todos los consultores activos usan la contraseña **`admin123`**.
+
+| Usuario | Contraseña | Estado | Para qué sirve / Escenario que prueba |
+| --- | --- | --- | --- |
+| `ADMIN` | `admin123` | Activo | Consultor principal; login válido (**CU 01**) y creador de evaluaciones de prueba en `P001` y `P003`. |
+| `JUAN` | `admin123` | Activo | Segundo consultor activo; login válido (**CU 01**) y creador de `EVALUACION ARQUITECTO 2026`. |
+| `MARIA` | `admin123` | Activo | Tercer consultor activo; login válido (**CU 01**) y creadora de `EVALUACION ANALISTA 2026 - TANDA 2`. |
+| `INACTIVO` | `admin123` | Inactivo (`activo=false`) | **Camino negativo CU 01:** usuario dado de baja; el login debe rechazarlo con `401` (*"El usuario o la contraseña no son válidos"*). |
+
+#### Candidatos y Cuestionarios (**CU 01**, **CU 25**, **CU 26**, **CU 28**)
+
+| N.º | Candidato | Documento | Clave | Estado cuestionario | Puesto / Evaluación | Para qué sirve / Escenario que prueba |
+| --- | --- | --- | --- | --- | --- | --- |
+| `1001` | `LOPEZ, ANDREA` | `DNI 30567890` | `CLAVE_CU028_1` | `COMPLETO` | `P001` (`EVALUACION ANALISTA 2026`) | **CU 28:** puesto `#1` en orden de mérito (puntaje 9.0, alcanza mínimos). **CU 25:** libre (ya finalizó). |
+| `1002` | `SANCHEZ, DIEGO` | `DNI 33445566` | `CLAVE_CU028_2` | `COMPLETO` | `P001` (`EVALUACION ANALISTA 2026`) | **CU 28:** puesto `#2` en orden de mérito (puntaje 7.5, alcanza mínimos). |
+| `1003` | `GOMEZ, LAURA` | `DNI 32123456` | `CLAVE_CU028_3` | `COMPLETO` | `P001` (`EVALUACION ANALISTA 2026`) | **CU 28:** completó pero no alcanza mínimo en `COMP002` (`5.0 < 6.0` -> sección *"No alcanzaron puntaje mínimo"*). |
+| `1004` | `RODRIGUEZ, MARTIN` | `DNI 29667147` | `CLAVE_CU028_4` | `INCOMPLETO` | `P001` (`EVALUACION ANALISTA 2026`) | **CU 28:** sección *"Otros candidatos (Incompleto)"*, sin puntaje ni fecha fin. |
+| `1005` | `FERNANDEZ, SOFIA` | `DNI 35111222` | — | Sin cuestionario | — | **Camino asertivo CU 25:** candidata libre para generar una nueva evaluación. |
+| `1006` | `PEREZ, LUCAS` | `DNI 36222333` | — | Sin cuestionario | — | **Camino asertivo CU 25:** candidato libre para generar una nueva evaluación. |
+| `1007` | `MARTINEZ, VALENTINA` | `DNI 37333444` | — | Sin cuestionario | — | **Camino asertivo CU 25:** candidata libre para generar una nueva evaluación. |
+| `1008` | `GARCIA, MATEO` | `LE 18444555` | — | Sin cuestionario | — | **Camino asertivo CU 25:** candidato libre con tipo de documento `LE`. |
+| `1009` | `DIAZ, CAMILA` | `PP 90555666` | — | Sin cuestionario | — | **Camino asertivo CU 25:** candidata libre con tipo de documento `PP` (Pasaporte). |
+| `1010` | `TORRES, JULIAN` | `DNI 38101010` | `ACTIVO01` | `ACTIVO` | `P003` (`EVALUACION ARQUITECTO 2026`) | **Asertivo CU 01 + CU 26:** candidato listo para leer instrucciones y responder todo el cuestionario de `P003`. **Negativo CU 25:** bloqueado por cuestionario activo. |
+| `1011` | `RUIZ, FLORENCIA` | `DNI 38111111` | `ACTIVO02` | `ACTIVO` | `P001` (`TANDA 2`) | **Asertivo CU 01 + CU 26:** lista para responder cuestionario en `P001`. **CU 28:** habilita 2.ª evaluación en `P001` para probar filtro múltiple. **Negativo CU 25:** bloqueada. |
+| `1012` | `MORALES, NICOLAS` | `DNI 38121212` | `VENCID01` | `ACTIVO` (plazo vencido) | `P003` (`EVALUACION ARQUITECTO VENCIDA`, -20 días) | **Camino negativo CU 26:** excedió los `15` días para iniciar -> al presionar Aceptar pasa a `SIN_CONTESTAR` y cierra. **Negativo CU 25:** bloqueado. |
+| `1013` | `CASTRO, MELINA` | `DNI 38131313` | `TIEMPO01` | `EN_PROCESO` (tiempo vencido) | `P003` (`EVALUACION ARQUITECTO 2026`) | **Camino negativo CU 26:** inició hace `90` min (límite `60` min) -> al retomar pasa a `INCOMPLETO` y cierra. **Negativo CU 25:** bloqueada. |
+| `1014` | `SILVA, TOMAS` | `DNI 38141414` | `ACCESO01` | `EN_PROCESO` (accesos agotados) | `P003` (`EVALUACION ARQUITECTO 2026`) | **Camino negativo CU 26:** alcanzó `5/5` accesos -> al retomar marca `ACCESOS_SUPERADOS` / `INCOMPLETO` y cierra. **Negativo CU 25:** bloqueado. |
+| `1015` | `ALVAREZ, PAULA` | `DNI 38151515` | `COMPLE01` | `COMPLETO` | `P003` (`EVALUACION ARQUITECTO 2026`) | **Camino negativo CU 26:** cuestionario ya completado. **CU 28:** puntaje `9.0` en `P003` (empate `#1`). |
+| `1016` | `HERRERA, BRUNO` | `DNI 38161616` | `COMPLE02` | `COMPLETO` | `P003` (`EVALUACION ARQUITECTO 2026`) | **Camino negativo CU 26:** cuestionario ya completado. **CU 28:** puntaje `9.0` en `P003` (empate `#1` con `1015`). |
+| `1017` | `MEDINA, CARLA` | `DNI 38171717` | `SINCON01` | `SIN_CONTESTAR` | `P003` (`EVALUACION ARQUITECTO 2026`) | **Camino negativo CU 26:** cuestionario vencido sin contestar. **CU 28:** sección *"Estado: Sin Contestar"* en `P003`. |
+| `1018` | `SUAREZ, MARCOS` | `DNI 38181818` | — | `eliminado=true` | — | **Camino negativo CU 01 / CU 25:** candidato dado de baja lógica; no debe figurar en búsquedas ni poder ingresar. |
+
+#### Empresas y Puestos (**CU 08**, **CU 25**, **CU 28**)
+
+| Código | Puesto | Empresa | Estado | Competencias | Para qué sirve / Escenario que prueba |
+| --- | --- | --- | --- | --- | --- |
+| `P001` | `ANALISTA DE DATOS` | `GRINGOTTS` | Activo | `COMP001`, `COMP002` | **Asertivo CU 25 y CU 28:** 2 evaluaciones para probar checklist, ranking `#1`/`#2`, no alcanza mínimos e incompleto. |
+| `P002` | `DESARROLLADOR BACKEND` | `WAYNE ENTERPRISES` | Activo | `COMP001`, `COMP003` | **Asertivo CU 25:** puesto evaluable limpio. **Negativo CU 28:** muestra advertencia *"El puesto DESARROLLADOR BACKEND no posee evaluaciones asociadas"*. |
+| `P003` | `ARQUITECTO DE SOFTWARE` | `STARK INDUSTRIES` | Activo | `COMP001`, `COMP002`, `COMP003` | **Asertivo CU 25 y CU 28:** orden de mérito completo con empate `#1`/`#1` y estados `Incompleto` y `Sin Contestar`. |
+| `P004` | `LIDER DE PROYECTO` | `WAYNE ENTERPRISES` | Activo | `COMP001`, `COMP004` | **Camino negativo CU 25:** no evaluable (`COMP004` tiene solo 1 pregunta en `FAC007`, requiere mínimo 2 por factor). |
+| `P005` | `DIRECTOR DE INNOVACION` | `UMBRELLA CORP` | Activo | `COMP005` | **Camino negativo CU 25:** no evaluable (`COMP005` no tiene factores ni preguntas). |
+| `P006` | `PUESTO CERRADO` | `UMBRELLA CORP` | Inactivo | — | **Camino negativo CU 08 / CU 28:** puesto inactivo; no debe aparecer al buscar puestos. |
+
+#### Competencias (**CU 13**, **CU 20–23**, **CU 25**)
+
+| Código | Nombre | Estado | Factores / Preguntas | Para qué sirve / Escenario que prueba |
+| --- | --- | --- | --- | --- |
+| `COMP001` | `GESTION DE PROYECTOS` | Activa | `FAC001` (2 preg.), `FAC002` (2 preg.) | Competencia técnica evaluable. |
+| `COMP002` | `LEALTAD` | Activa | `FAC003` (2 preg.), `FAC004` (0 preg.) | Competencia actitudinal evaluable (tiene un factor con >= 2 preguntas). |
+| `COMP003` | `TRABAJO EN EQUIPO` | Activa | `FAC005` (2 preg.), `FAC006` (2 preg.) | Competencia evaluable con escala `ESCALA_5` (`0, 1, 2, 3, 4`). |
+| `COMP004` | `LIDERAZGO` | Activa | `FAC007` (1 preg.) | **Camino negativo CU 25:** no evaluable por tener menos de 2 preguntas en su único factor. |
+| `COMP005` | `INNOVACION` | Activa | Sin factores ni preguntas | **Camino negativo CU 25:** no evaluable; útil para probar competencia sin uso. |
+| `COMP006` | `COMPETENCIA HISTORICA` | Inactiva | — | **Camino negativo CU 13:** no se lista en `GET /api/competencias`, pero intentar crearla con código `COMP006` o nombre `COMPETENCIA HISTORICA` devuelve `409 Conflict`. |
 
 ## Cómo ejecutar las pruebas
 
@@ -198,14 +252,15 @@ Base URL local: `http://localhost:8080` (documentación interactiva en `/swagger
 - `POST /api/auth/logout` — Cierre de sesión.
 - `GET /api/auth/me` — Datos del usuario autenticado.
 
-### CU 20–23 — Preguntas y catálogos de soporte
+### CU 13 y CU 20–23 — Competencias, preguntas y catálogos de soporte
+- `GET /api/competencias?nombre=` — Buscar/listar competencias activas (**CU 12**).
+- `POST /api/competencias` — Dar de alta una competencia (**CU 13**).
+- `GET /api/competencias/{codigo}/factores` — Listar factores de una competencia.
+- `GET /api/factores?competencia=&nombre=` — Listar factores.
 - `GET /api/preguntas?competencia=&factor=&nombre=` — Buscar preguntas con filtros combinados (**CU 20**).
 - `POST /api/preguntas` — Dar de alta una pregunta (**CU 21**).
 - `PUT /api/preguntas/{id}` — Modificar una pregunta (**CU 22**).
 - `DELETE /api/preguntas/{id}` — Baja lógica de una pregunta con auditoría (**CU 23**).
-- `GET /api/competencias?nombre=` — Listar competencias activas.
-- `GET /api/competencias/{codigo}/factores` — Listar factores de una competencia.
-- `GET /api/factores?competencia=&nombre=` — Listar factores.
 
 ### CU 24, CU 29 (y soporte CU 30–31) — Opciones de respuesta
 - `GET /api/opciones-respuesta?nombre=` — Buscar escalas/opciones de respuesta (**CU 24**).
@@ -237,6 +292,5 @@ Base URL local: `http://localhost:8080` (documentación interactiva en `/swagger
 ### Casos de uso pendientes de definir/implementar en la API
 - **CU 06:** Importar candidatos.
 - **CU 09:** Dar de alta puesto.
-- **CU 13:** Dar de alta competencia.
 - **CU 17:** Dar de alta factor.
 - **CU 33 *(opcional)*:** Generar pregunta con IA.
