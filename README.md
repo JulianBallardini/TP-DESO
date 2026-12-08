@@ -9,7 +9,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 ## Estado general del proyecto
 
 - **Base de datos:** PostgreSQL 17 mediante Docker ([`database/docker-compose.yml`](database/docker-compose.yml)), con esquema actualmente generado por Hibernate (`ddl-auto=create`) y datos iniciales en [`backend/src/main/resources/data.sql`](backend/src/main/resources/data.sql).
-- **Backend:** API REST en Spring Boot 4.1.3 (Java 21), Spring Data JPA, Spring Security (JWT stateless), Validation, OpenAPI/Swagger, Apache POI, PostgreSQL Driver y Lombok, en el paquete `com.grupo30.capitalhumano.evaluaciones`.
+- **Backend:** API REST en Spring Boot 4.1.3 (Java 21), Spring Data JPA, Spring Security (JWT stateless), Validation, OpenAPI/Swagger, Apache POI, PostgreSQL Driver y Lombok, en el paquete `com.g14.capitalhumano`.
 - **Frontend:** Aplicación web en Next.js 15 (`15.5.29`), React 19 (`19.1.0`), TypeScript 5 y Tailwind CSS 4 en [`frontend/`](frontend/).
 - **Pruebas:** Suite de 18 clases de prueba en `backend/src/test/` (126 ejecuciones documentadas con PostgreSQL) detalladas en [`docs/pruebas-backend-por-capa.md`](docs/pruebas-backend-por-capa.md).
 - **Documentación:** Diagramas (DER, clases, secuencia), enunciados y devoluciones en [`docs/README.md`](docs/README.md).
@@ -80,7 +80,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 ```text
 TP-DESO/
 ├── backend/
-│   ├── src/main/java/com/grupo30/capitalhumano/evaluaciones/
+│   ├── src/main/java/com/g14/capitalhumano/
 │   │   ├── autenticacion/   # JWT, SecurityConfig, AuthController, LDAP simulado
 │   │   ├── config/          # OpenAPI / Swagger
 │   │   ├── controller/      # Pregunta, Competencia, OpcionRespuesta, Evaluacion, Cuestionario, Reporte

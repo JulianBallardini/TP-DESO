@@ -1,371 +1,444 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import PopupError from "@/components/ui/PopupError";
-import PopupConfirmacion from "@/components/ui/PopupConfirmacion";
-import { ApiError } from "@/lib/apiClient";
-import { LIMITES_PREGUNTA } from "@/constants/preguntas";
+import { AuthGuard } from "@/components/auth/AuthGuard";
+import { DialogoMensaje } from "@/components/ui/DialogoMensaje";
 import {
-    listarCompetenciasCatalogo,
-    listarFactoresDeCompetencia,
-    listarOpcionesRespuesta,
+  BOTON_CANCELAR,
+  BOTON_NEUTRO,
+  BOTON_PRINCIPAL,
+  campoConError,
+} from "@/components/ui/estilos";
+import { LIMITES_PREGUNTA } from "@/constants/preguntas";
+import { ApiError } from "@/lib/apiClient";
+import {
+  listarCompetenciasCatalogo,
+  listarFactoresDeCompetencia,
+  listarOpcionesRespuesta,
 } from "@/services/catalogoService";
-import { CompetenciaDTO } from "@/types/competencia";
-import { FactorDTO } from "@/types/factor";
-import { OpcionRespuestaDTO } from "@/types/opcionRespuesta";
 import { crearPregunta, PreguntaDuplicadaError } from "@/services/preguntaService";
+import type { CompetenciaDTO } from "@/types/competencia";
+import type { FactorDTO } from "@/types/factor";
+import type { OpcionRespuestaDTO } from "@/types/opcionRespuesta";
 
-interface Aviso {
-    mensaje: string;
-    detalles?: string[];
+interface ErroresForm {
+  competencia?: string;
+  factor?: string;
+  nombre?: string;
+  descripcion?: string;
+  enunciado?: string;
+  opcion?: string;
+  ponderaciones?: string;
 }
 
-const CLASE_CAMPO = "w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black";
-const CLASE_ETIQUETA = "block text-xs font-semibold text-gray-600";
+function Etiqueta({ texto, requerido }: { texto: string; requerido?: boolean }) {
+  return (
+    <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+      {texto} {requerido && <span className="text-red-500">(*)</span>}
+    </label>
+  );
+}
+
+function MensajeError({ texto }: { texto?: string }) {
+  return texto ? <p className="mt-1.5 text-xs font-medium text-red-600">{texto}</p> : null;
+}
 
 export default function AltaPreguntaPage() {
-    const router = useRouter();
+  return (
+    <AuthGuard rolRequerido="CONSULTOR">
+      <AltaPreguntaContenido />
+    </AuthGuard>
+  );
+}
 
-    const [competencias, setCompetencias] = useState<CompetenciaDTO[]>([]);
-    const [factores, setFactores] = useState<FactorDTO[]>([]);
-    const [opciones, setOpciones] = useState<OpcionRespuestaDTO[]>([]);
+function AltaPreguntaContenido() {
+  const router = useRouter();
 
-    const [codigoCompetencia, setCodigoCompetencia] = useState("");
-    const [codigoFactor, setCodigoFactor] = useState("");
-    const [nombre, setNombre] = useState("");
-    const [textoPregunta, setTextoPregunta] = useState("");
-    const [descripcion, setDescripcion] = useState("");
-    const [idOpcion, setIdOpcion] = useState("");
-    const [ponderaciones, setPonderaciones] = useState<string[]>([]);
+  const [competencias, setCompetencias] = useState<CompetenciaDTO[]>([]);
+  const [factores, setFactores] = useState<FactorDTO[]>([]);
+  const [opcionesRespuesta, setOpcionesRespuesta] = useState<OpcionRespuestaDTO[]>([]);
 
-    const [aviso, setAviso] = useState<Aviso | null>(null);
-    const [nombreCreada, setNombreCreada] = useState<string | null>(null);
+  const [codigoCompetencia, setCodigoCompetencia] = useState("");
+  const [codigoFactor, setCodigoFactor] = useState("");
+  const [nombre, setNombre] = useState("");
+  const [descripcion, setDescripcion] = useState("");
+  const [textoPregunta, setTextoPregunta] = useState("");
+  const [idOpcionRespuesta, setIdOpcionRespuesta] = useState("");
+  const [ponderaciones, setPonderaciones] = useState<string[]>([]);
 
-    useEffect(() => {
-        Promise.all([listarCompetenciasCatalogo(), listarOpcionesRespuesta()])
-            .then(([comps, ops]) => {
-                setCompetencias(comps);
-                setOpciones(ops);
-            })
-            .catch((e) => {
-                setAviso({
-                    mensaje:
-                        e instanceof ApiError
-                            ? e.message
-                            : "No se pudieron cargar los catálogos desde el servidor.",
-                });
-            });
-    }, []);
+  const [errores, setErrores] = useState<ErroresForm>({});
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [creada, setCreada] = useState<string | null>(null);
+  const [avisoIANoDisponible, setAvisoIANoDisponible] = useState(false);
 
-    // Grilla de opciones ordenada por "orden" (CU021)
-    const opcionElegida = opciones.find((o) => o.id === Number(idOpcion));
-    const items = opcionElegida ? [...opcionElegida.items].sort((a, b) => a.orden - b.orden) : [];
-    const valores = ponderaciones.map((p) => (p.trim() === "" ? 0 : Number(p)));
-    const suma = valores.reduce((a, b) => a + b, 0);
+  useEffect(() => {
+    Promise.all([listarCompetenciasCatalogo(), listarOpcionesRespuesta()])
+      .then(([comps, ops]) => {
+        setCompetencias(comps);
+        setOpcionesRespuesta(ops);
+      })
+      .catch((e) => {
+        setErrorGeneral(
+          e instanceof ApiError
+            ? e.message
+            : "No se pudieron cargar los catálogos. Verifique que el backend esté corriendo.",
+        );
+      });
+  }, []);
 
-    const elegirCompetencia = async (codigo: string) => {
-        setCodigoCompetencia(codigo);
-        setCodigoFactor("");
-        if (!codigo) {
-            setFactores([]);
-            return;
-        }
-        try {
-            setFactores(await listarFactoresDeCompetencia(codigo));
-        } catch (e) {
-            setFactores([]);
-            setAviso({
-                mensaje: e instanceof ApiError ? e.message : "No se pudieron cargar los factores.",
-            });
-        }
-    };
+  const opcionElegida = opcionesRespuesta.find((o) => o.id === Number(idOpcionRespuesta));
+  const items = opcionElegida ? [...opcionElegida.items].sort((a, b) => a.orden - b.orden) : [];
+  const valores = ponderaciones.map((p) => (p.trim() === "" ? 0 : Number(p)));
+  const suma = valores.reduce((a, b) => a + b, 0);
+  const sumaValida = items.length > 0 && !valores.some((v) => Number.isNaN(v) || v < 0) && Math.abs(suma - 10) < 0.001;
 
-    const elegirOpcion = (id: string) => {
-        setIdOpcion(id);
-        const opcion = opciones.find((o) => o.id === Number(id));
-        const itemsOrdenados = opcion ? [...opcion.items].sort((a, b) => a.orden - b.orden) : [];
-        setPonderaciones(itemsOrdenados.map(() => ""));
-    };
+  async function seleccionarCompetencia(codigo: string) {
+    setCodigoCompetencia(codigo);
+    setCodigoFactor("");
+    setErrores((prev) => ({ ...prev, competencia: undefined, factor: undefined }));
+    if (!codigo) {
+      setFactores([]);
+      return;
+    }
+    try {
+      const facs = await listarFactoresDeCompetencia(codigo);
+      setFactores(facs);
+    } catch {
+      setFactores([]);
+    }
+  }
 
-    const cambiarPonderacion = (indice: number, valor: string) => {
-        setPonderaciones(ponderaciones.map((p, i) => (i === indice ? valor : p)));
-    };
+  function seleccionarOpcion(id: string) {
+    setIdOpcionRespuesta(id);
+    setErrores((prev) => ({ ...prev, opcion: undefined, ponderaciones: undefined }));
+    const opcion = opcionesRespuesta.find((o) => o.id === Number(id));
+    const itemsOrdenados = opcion ? [...opcion.items].sort((a, b) => a.orden - b.orden) : [];
+    setPonderaciones(itemsOrdenados.map(() => ""));
+  }
 
-    const limpiar = () => {
-        setCodigoCompetencia("");
-        setCodigoFactor("");
-        setFactores([]);
-        setNombre("");
-        setTextoPregunta("");
-        setDescripcion("");
-        setIdOpcion("");
-        setPonderaciones([]);
-    };
+  function reiniciar() {
+    setCodigoCompetencia("");
+    setCodigoFactor("");
+    setFactores([]);
+    setNombre("");
+    setDescripcion("");
+    setTextoPregunta("");
+    setIdOpcionRespuesta("");
+    setPonderaciones([]);
+    setErrores({});
+    setErrorGeneral(null);
+    setCreada(null);
+  }
 
-    const cancelar = () => router.push("/consultores/preguntas");
+  async function guardar() {
+    setErrorGeneral(null);
+    const n = nombre.trim();
+    const t = textoPregunta.trim();
+    const d = descripcion.trim();
 
-    const aceptar = async () => {
-        const n = nombre.trim();
-        const t = textoPregunta.trim();
-        const d = descripcion.trim();
+    const nuevosErrores: ErroresForm = {};
+    if (!codigoCompetencia) nuevosErrores.competencia = "Seleccione una competencia.";
+    if (!codigoFactor) nuevosErrores.factor = "Seleccione un factor.";
+    if (!n) nuevosErrores.nombre = "Ingrese el nombre de la pregunta.";
+    else if (n.length > LIMITES_PREGUNTA.nombre)
+      nuevosErrores.nombre = `Máximo ${LIMITES_PREGUNTA.nombre} caracteres.`;
+    if (!t) nuevosErrores.enunciado = "Ingrese el texto de la pregunta.";
+    else if (t.length > LIMITES_PREGUNTA.textoPregunta)
+      nuevosErrores.enunciado = `Máximo ${LIMITES_PREGUNTA.textoPregunta} caracteres.`;
+    if (d.length > LIMITES_PREGUNTA.descripcion)
+      nuevosErrores.descripcion = `Máximo ${LIMITES_PREGUNTA.descripcion} caracteres.`;
+    if (!idOpcionRespuesta) nuevosErrores.opcion = "Seleccione una opción de respuesta.";
+    else if (!sumaValida)
+      nuevosErrores.ponderaciones = "Las ponderaciones deben ser 0 o positivas y sumar exactamente 10.";
 
-        // 2.A: faltan datos obligatorios (se listan TODOS)
-        const faltan: string[] = [];
-        if (!codigoCompetencia) faltan.push("Competencia");
-        if (!codigoFactor) faltan.push("Factor");
-        if (!n) faltan.push("Nombre de pregunta");
-        if (!t) faltan.push("Pregunta");
-        if (!idOpcion) faltan.push("Opciones de respuesta");
-        if (faltan.length > 0) {
-            setAviso({
-                mensaje:
-                    "NO SE INGRESARON LOS DATOS EN TODAS LAS CASILLAS OBLIGATORIAS (marcadas con *). Faltan ingresar:",
-                detalles: faltan,
-            });
-            return;
-        }
+    if (Object.keys(nuevosErrores).length > 0) {
+      setErrores(nuevosErrores);
+      return;
+    }
 
-        // 2.B: campos que exceden su longitud máxima (se listan TODOS)
-        const excedidos: string[] = [];
-        if (n.length > LIMITES_PREGUNTA.nombre)
-            excedidos.push(`Nombre de pregunta (máximo ${LIMITES_PREGUNTA.nombre} caracteres)`);
-        if (t.length > LIMITES_PREGUNTA.textoPregunta)
-            excedidos.push(`Pregunta (máximo ${LIMITES_PREGUNTA.textoPregunta} caracteres)`);
-        if (d.length > LIMITES_PREGUNTA.descripcion)
-            excedidos.push(`Descripción (máximo ${LIMITES_PREGUNTA.descripcion} caracteres)`);
-        if (excedidos.length > 0) {
-            setAviso({
-                mensaje: "ALGUNOS DE LOS CAMPOS EXCEDEN SU LONGITUD MÁXIMA. Campos implicados:",
-                detalles: excedidos,
-            });
-            return;
-        }
+    setGuardando(true);
+    try {
+      await crearPregunta({
+        codigoCompetencia,
+        codigoFactor,
+        nombre: n,
+        textoPregunta: t,
+        descripcion: d === "" ? null : d,
+        idOpcionRespuesta: Number(idOpcionRespuesta),
+        opcionesPregunta: items.map((item, i) => ({
+          orden: item.orden,
+          ponderacion: valores[i],
+        })),
+      });
+      setCreada(n);
+    } catch (err) {
+      if (err instanceof PreguntaDuplicadaError) {
+        setErrorGeneral(
+          `La pregunta "${n}" ya existe para el factor y la competencia seleccionados (${
+            err.campo === "nombre" ? "nombre duplicado" : "texto duplicado"
+          }).`,
+        );
+      } else {
+        setErrorGeneral(
+          err instanceof ApiError ? err.message : "No se pudo crear la pregunta. Intente nuevamente.",
+        );
+      }
+    } finally {
+      setGuardando(false);
+    }
+  }
 
-        // Ponderaciones: 0 o positivas y suman 10
-        const invalidas = valores.some((v) => Number.isNaN(v) || v < 0);
-        if (invalidas || Math.abs(suma - 10) > 0.001) {
-            setAviso({
-                mensaje: "LAS PONDERACIONES DEBEN SER 0 O POSITIVAS Y SUMAR 10 PUNTOS.",
-                detalles: [`Suma actual: ${Number.isNaN(suma) ? "inválida" : suma}`],
-            });
-            return;
-        }
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <section>
+        <header className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b-2 border-slate-900/80 pb-4">
+          <div className="space-y-0.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+              Banco de Preguntas
+            </p>
+            <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
+              Dar de Alta Pregunta
+            </h1>
+            <p className="text-xs text-slate-500">
+              Complete los datos de la pregunta y defina sus opciones de respuesta y ponderaciones.
+            </p>
+          </div>
 
-        try {
-            await crearPregunta({
-                codigoCompetencia,
-                codigoFactor,
-                nombre: n,
-                textoPregunta: t,
-                descripcion: d === "" ? null : d,
-                idOpcionRespuesta: Number(idOpcion),
-                opcionesPregunta: items.map((item, i) => ({
-                    orden: item.orden,
-                    ponderacion: valores[i],
-                })),
-            });
-            setNombreCreada(n);
-        } catch (e) {
-            // 2.C: la pregunta ya existe (aclara cuál validación no se superó)
-            if (e instanceof PreguntaDuplicadaError) {
-                setAviso({
-                    mensaje: `LA PREGUNTA: "${n}" ya existe para el factor y la competencia seleccionadas.`,
-                    detalles: [
-                        e.campo === "nombre"
-                            ? "Ya existe una pregunta con ese nombre"
-                            : "Ya existe una pregunta con ese texto",
-                    ],
-                });
-            } else {
-                setAviso({
-                    mensaje:
-                        e instanceof ApiError
-                            ? e.message
-                            : "No se pudo registrar la pregunta. Intente nuevamente.",
-                });
-            }
-        }
-    };
+          <Link href="/consultores/preguntas" className={BOTON_NEUTRO}>
+            <span>&larr;</span>
+            <span>Volver a Gestionar Preguntas</span>
+          </Link>
+        </header>
 
-    return (
-        <main className="min-h-screen bg-white p-6 text-black">
-            <div className="relative mx-auto max-w-6xl bg-[#e5e5e5] shadow">
-                <header className="flex items-center justify-between bg-[#0078d4] px-4 py-2 text-white">
-                    <h1 className="font-bold">Crear pregunta</h1>
-                    <button onClick={cancelar} aria-label="Cerrar" className="text-xl leading-none">
-                        ✕
-                    </button>
-                </header>
+        <div className="space-y-6">
+          {errorGeneral && (
+            <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+              {errorGeneral}
+            </div>
+          )}
 
-                <div className="p-6">
-                    <div className="flex justify-end">
-                        <button
-                            onClick={() => setAviso({ mensaje: "Aún en desarrollo" })}
-                            className="rounded bg-[#0078d4] px-4 py-2 text-sm font-bold text-white"
-                        >
-                            ✨ Generar con IA
-                        </button>
-                    </div>
-
-                    <div className="mt-2 grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-3">
-                        {/* Columna 1 */}
-                        <div className="space-y-4">
-                            <label className={CLASE_ETIQUETA}>
-                                Competencia *
-                                <select
-                                    value={codigoCompetencia}
-                                    onChange={(e) => elegirCompetencia(e.target.value)}
-                                    className={`${CLASE_CAMPO} mt-1`}
-                                >
-                                    <option value="" className="bg-white text-black">Seleccionar competencia...</option>
-                                    {competencias.map((c) => (
-                                        <option key={c.codigo} value={c.codigo} className="bg-white text-black">
-                                            {c.nombre}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-
-                            <label className={CLASE_ETIQUETA}>
-                                Factor *
-                                <select
-                                    value={codigoFactor}
-                                    onChange={(e) => setCodigoFactor(e.target.value)}
-                                    className={`${CLASE_CAMPO} mt-1`}
-                                >
-                                    <option value="" className="bg-white text-black">Seleccionar factor...</option>
-                                    {factores.map((f) => (
-                                        <option key={f.codigo} value={f.codigo} className="bg-white text-black">
-                                            {f.nombre}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-
-                            <label className={CLASE_ETIQUETA}>
-                                Nombre de pregunta *
-                                <input
-                                    value={nombre}
-                                    onChange={(e) => setNombre(e.target.value.toUpperCase())}
-                                    className={`${CLASE_CAMPO} mt-1`}
-                                />
-                            </label>
-
-                            <label className={CLASE_ETIQUETA}>
-                                Pregunta *
-                                <textarea
-                                    value={textoPregunta}
-                                    onChange={(e) => setTextoPregunta(e.target.value.toUpperCase())}
-                                    className={`${CLASE_CAMPO} mt-1 h-28 resize-none`}
-                                />
-                            </label>
-
-                            <label className={CLASE_ETIQUETA}>
-                                Descripción
-                                <textarea
-                                    value={descripcion}
-                                    onChange={(e) => setDescripcion(e.target.value.toUpperCase())}
-                                    className={`${CLASE_CAMPO} mt-1 h-32 resize-none`}
-                                />
-                            </label>
-                        </div>
-
-                        {/* Columna 2: opciones de respuesta */}
-                        <div className="md:pt-[7.5rem]">
-                            <label className={CLASE_ETIQUETA}>
-                                Opciones de respuesta *
-                                <select
-                                    value={idOpcion}
-                                    onChange={(e) => elegirOpcion(e.target.value)}
-                                    className={`${CLASE_CAMPO} mt-1`}
-                                >
-                                    <option value="" className="bg-white text-black">Agregar opción de respuesta...</option>
-                                    {opciones.map((o) => (
-                                        <option key={o.id} value={o.id} className="bg-white text-black">
-                                            {o.nombre}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-
-                            {items.length > 0 && (
-                                <div className="mt-3 rounded bg-white p-2">
-                                    <table className="w-full text-sm">
-                                        <thead className="bg-[#4472c4] text-white">
-                                        <tr>
-                                            <th className="p-1">Orden</th>
-                                            <th className="p-1">Descripción</th>
-                                            <th className="p-1">Ponderación</th>
-                                        </tr>
-                                        </thead>
-                                        <tbody>
-                                        {items.map((item, i) => (
-                                            <tr key={item.orden} className="border-b border-gray-200 text-center">
-                                                <td className="p-1">{item.orden}</td>
-                                                <td className="p-1">{item.descripcion}</td>
-                                                <td className="p-1">
-                                                    <input
-                                                        type="number"
-                                                        min={0}
-                                                        step="any"
-                                                        value={ponderaciones[i] ?? ""}
-                                                        onChange={(e) => cambiarPonderacion(i, e.target.value)}
-                                                        className="w-20 rounded border border-gray-300 px-2 py-1 text-black"
-                                                    />
-                                                </td>
-                                            </tr>
-                                        ))}
-                                        </tbody>
-                                    </table>
-                                    <p className="mt-2 text-right text-xs text-gray-600">Suma: {suma} / 10</p>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Columna 3: reservada para el aviso lateral */}
-                        <div />
-                    </div>
-
-                    <div className="mt-6 flex justify-end gap-2">
-                        <button
-                            onClick={aceptar}
-                            className="rounded border border-gray-300 bg-white px-6 py-2 text-sm"
-                        >
-                            Aceptar
-                        </button>
-                        <button
-                            onClick={cancelar}
-                            className="rounded border border-gray-300 bg-white px-6 py-2 text-sm"
-                        >
-                            Cancelar
-                        </button>
-                    </div>
-                </div>
-
-                {aviso && (
-                    <PopupError
-                        lateral
-                        mensaje={aviso.mensaje}
-                        detalles={aviso.detalles}
-                        onCerrar={() => setAviso(null)}
-                    />
-                )}
+          <div className="grid gap-5 md:grid-cols-3">
+            <div>
+              <Etiqueta texto="Competencia" requerido />
+              <select
+                className={campoConError(errores.competencia)}
+                value={codigoCompetencia}
+                onChange={(e) => void seleccionarCompetencia(e.target.value)}
+              >
+                <option value="">Seleccionar competencia</option>
+                {competencias.map((c) => (
+                  <option key={c.codigo} value={c.codigo}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+              <MensajeError texto={errores.competencia} />
             </div>
 
-            {nombreCreada && (
-                <PopupConfirmacion
-                    titulo="Confirmación de carga"
-                    mensaje={`La Pregunta ${nombreCreada} se ha creado correctamente ¿Desea cargar otra?`}
-                    textoSi="Sí"
-                    textoNo="No"
-                    onSi={() => {
-                        setNombreCreada(null);
-                        limpiar();
-                    }}
-                    onNo={cancelar}
+            <div>
+              <Etiqueta texto="Factor" requerido />
+              <select
+                className={campoConError(errores.factor)}
+                value={codigoFactor}
+                onChange={(e) => {
+                  setCodigoFactor(e.target.value);
+                  setErrores((prev) => ({ ...prev, factor: undefined }));
+                }}
+                disabled={!codigoCompetencia}
+              >
+                <option value="">Seleccionar factor</option>
+                {factores.map((f) => (
+                  <option key={f.codigo} value={f.codigo}>
+                    {f.nombre}
+                  </option>
+                ))}
+              </select>
+              <MensajeError texto={errores.factor} />
+            </div>
+
+            <div>
+              <Etiqueta texto="Nombre de pregunta" requerido />
+              <input
+                className={`${campoConError(errores.nombre)} uppercase`}
+                placeholder="Nombre de la pregunta"
+                maxLength={LIMITES_PREGUNTA.nombre}
+                value={nombre}
+                onChange={(e) => {
+                  setNombre(e.target.value.toUpperCase());
+                  setErrores((prev) => ({ ...prev, nombre: undefined }));
+                }}
+              />
+              <MensajeError texto={errores.nombre} />
+            </div>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <div>
+              <Etiqueta texto="Descripción" />
+              <textarea
+                className={`${campoConError(errores.descripcion)} h-28 uppercase`}
+                placeholder="Escriba una descripción..."
+                maxLength={LIMITES_PREGUNTA.descripcion}
+                value={descripcion}
+                onChange={(e) => {
+                  setDescripcion(e.target.value.toUpperCase());
+                  setErrores((prev) => ({ ...prev, descripcion: undefined }));
+                }}
+              />
+              <MensajeError texto={errores.descripcion} />
+            </div>
+
+            <div>
+              <Etiqueta texto="Pregunta" requerido />
+              <textarea
+                className={`${campoConError(errores.enunciado)} h-28 uppercase`}
+                placeholder="Escriba una pregunta..."
+                maxLength={LIMITES_PREGUNTA.textoPregunta}
+                value={textoPregunta}
+                onChange={(e) => {
+                  setTextoPregunta(e.target.value.toUpperCase());
+                  setErrores((prev) => ({ ...prev, enunciado: undefined }));
+                }}
+              />
+              <MensajeError texto={errores.enunciado} />
+            </div>
+          </div>
+
+          <div className="max-w-xs">
+            <Etiqueta texto="Respuesta" requerido />
+            <select
+              className={campoConError(errores.opcion)}
+              value={idOpcionRespuesta}
+              onChange={(e) => seleccionarOpcion(e.target.value)}
+            >
+              <option value="">Seleccionar respuesta</option>
+              {opcionesRespuesta.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nombre}
+                </option>
+              ))}
+            </select>
+            <MensajeError texto={errores.opcion} />
+          </div>
+
+          {items.length > 0 && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-800">Opciones</h2>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    sumaValida ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  Suma de ponderaciones: {Number.isNaN(suma) ? "inválida" : suma} / 10
+                </span>
+              </div>
+
+              <div className="border-y border-slate-200">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
+                      <th className="w-20 px-4 py-3">Orden</th>
+                      <th className="px-4 py-3">Descripción</th>
+                      <th className="w-44 px-4 py-3">Ponderación</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {items.map((item, i) => (
+                      <tr key={item.orden} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-2.5 font-mono text-sm font-semibold text-slate-600">
+                          {String.fromCharCode(97 + i)}
+                        </td>
+                        <td className="px-4 py-2.5 font-medium text-slate-800">
+                          {item.descripcion}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <input
+                            type="number"
+                            min={0}
+                            max={10}
+                            step="any"
+                            className={campoConError(undefined, "w-28")}
+                            value={ponderaciones[i] ?? ""}
+                            onChange={(e) => {
+                              setPonderaciones((prev) =>
+                                prev.map((val, idx) => (idx === i ? e.target.value : val)),
+                              );
+                              setErrores((prev) => ({ ...prev, ponderaciones: undefined }));
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <MensajeError texto={errores.ponderaciones} />
+            </section>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
+            <button
+              type="button"
+              aria-disabled="true"
+              className={`${BOTON_NEUTRO} cursor-not-allowed opacity-50 hover:bg-white`}
+              onClick={() => setAvisoIANoDisponible(true)}
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"
                 />
-            )}
-        </main>
-    );
+              </svg>
+              <span>Generar con IA</span>
+            </button>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                className={BOTON_CANCELAR}
+                onClick={() => router.push("/consultores/preguntas")}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className={BOTON_PRINCIPAL}
+                onClick={() => void guardar()}
+                disabled={guardando}
+              >
+                {guardando ? "Guardando..." : "Aceptar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {avisoIANoDisponible && (
+        <DialogoMensaje
+          tipo="advertencia"
+          titulo="Advertencia"
+          texto="Esta funcionalidad no se encuentra disponible por el momento."
+          onAceptar={() => setAvisoIANoDisponible(false)}
+        />
+      )}
+
+      {creada && (
+        <DialogoMensaje
+          tipo="exito"
+          titulo="Aceptado"
+          texto={`La pregunta ${creada} se ha creado correctamente, ¿Desea cargar otra?`}
+          textoCancelar="No"
+          textoAceptar="Sí"
+          onCancelar={() => router.push("/consultores/preguntas")}
+          onAceptar={reiniciar}
+        />
+      )}
+    </div>
+  );
 }
