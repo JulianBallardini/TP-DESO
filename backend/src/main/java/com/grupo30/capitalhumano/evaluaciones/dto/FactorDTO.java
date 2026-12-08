@@ -18,5 +18,5 @@ public class FactorDTO {
     private Boolean activo;
 
     private String nombreCompetencia;
-    private Integer idCompetencia;
+    private String codigoCompetencia;
 }
