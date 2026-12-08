@@ -9,12 +9,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
 import com.g14.capitalhumano.dao.ICompetenciaDAO;
 import com.g14.capitalhumano.dao.IFactorDAO;
 import com.g14.capitalhumano.dto.CompetenciaDTO;
 import com.g14.capitalhumano.dto.FactorDTO;
 import com.g14.capitalhumano.entity.Competencia;
 import com.g14.capitalhumano.entity.Factor;
+import com.g14.capitalhumano.service.GestorFactores;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,6 +31,7 @@ public class CompetenciaController {
 
 	private final ICompetenciaDAO competenciaDAO;
 	private final IFactorDAO factorDAO;
+	private final GestorFactores gestorFactores;
 
 	@GetMapping("/competencias")
 	@Transactional(readOnly = true)
@@ -55,6 +62,12 @@ public class CompetenciaController {
 		return factorDAO.buscar(competencia, nombre).stream()
 			.map(this::mapFactor)
 			.toList();
+	}
+
+	@PostMapping("/factores")
+	public ResponseEntity<Void> altaFactor(@RequestBody FactorDTO factorDTO) {
+		gestorFactores.altaFactor(factorDTO);
+		return ResponseEntity.status(HttpStatus.CREATED).build();
 	}
 
 	private CompetenciaDTO mapCompetencia(Competencia c) {

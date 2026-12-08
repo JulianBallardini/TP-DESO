@@ -18,4 +18,9 @@ public interface IFactorDAO {
     void eliminarLogico(String codigo);
 
     List<Factor> buscarPorCompetencia(String codigoCompetencia);
+
+    //  Se usan para el CU017:
+    boolean existeFactorConCodigo(String codigo);
+    boolean existeFactorConNombre(String nombre);
+    boolean existeNroOrdenEnCompetencia(String codigoCompetencia, int nroOrden);
 }
