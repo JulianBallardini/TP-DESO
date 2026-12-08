@@ -1,25 +1,172 @@
 @import "tailwindcss";
 
+/* El modo oscuro queda reservado a una clase .dark que nunca se aplica:
+   la app es siempre clara, independientemente de prefers-color-scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Paleta Lino: todo claro. Neutros piedra tibia (tono 95, croma mínimo) y acentos
+   siempre en tinte pastel con texto oscuro del mismo tono. Ningún relleno sólido
+   de color medio u oscuro: denim (240), ladrillo (25), ocre (75), musgo (155).
+   Se remapean las escalas de Tailwind para que toda la UI use estos roles. */
+@theme {
+  --color-blue-50: oklch(0.97 0.015 240);
+  --color-blue-100: oklch(0.94 0.03 240);
+  --color-blue-200: oklch(0.88 0.05 240);
+  --color-blue-300: oklch(0.8 0.075 240);
+  --color-blue-400: oklch(0.68 0.1 240);
+  --color-blue-500: oklch(0.58 0.09 240);
+  --color-blue-600: oklch(0.5 0.075 240);
+  --color-blue-700: oklch(0.44 0.07 240);
+  --color-blue-800: oklch(0.37 0.06 240);
+  --color-blue-900: oklch(0.3 0.05 240);
+  --color-blue-950: oklch(0.22 0.04 240);
+  --color-indigo-50: oklch(0.97 0.015 240);
+  --color-indigo-100: oklch(0.94 0.03 240);
+  --color-indigo-200: oklch(0.88 0.05 240);
+  --color-indigo-300: oklch(0.8 0.075 240);
+  --color-indigo-400: oklch(0.68 0.1 240);
+  --color-indigo-500: oklch(0.58 0.09 240);
+  --color-indigo-600: oklch(0.5 0.075 240);
+  --color-indigo-700: oklch(0.44 0.07 240);
+  --color-indigo-800: oklch(0.37 0.06 240);
+  --color-indigo-900: oklch(0.3 0.05 240);
+  --color-indigo-950: oklch(0.22 0.04 240);
+  --color-cyan-50: oklch(0.97 0.015 240);
+  --color-cyan-100: oklch(0.94 0.03 240);
+  --color-cyan-200: oklch(0.88 0.05 240);
+  --color-cyan-300: oklch(0.8 0.075 240);
+  --color-cyan-400: oklch(0.68 0.1 240);
+  --color-cyan-500: oklch(0.58 0.09 240);
+  --color-cyan-600: oklch(0.5 0.075 240);
+  --color-cyan-700: oklch(0.44 0.07 240);
+  --color-cyan-800: oklch(0.37 0.06 240);
+  --color-cyan-900: oklch(0.3 0.05 240);
+  --color-cyan-950: oklch(0.22 0.04 240);
+  --color-sky-50: oklch(0.97 0.015 240);
+  --color-sky-100: oklch(0.94 0.03 240);
+  --color-sky-200: oklch(0.88 0.05 240);
+  --color-sky-300: oklch(0.8 0.075 240);
+  --color-sky-400: oklch(0.68 0.1 240);
+  --color-sky-500: oklch(0.58 0.09 240);
+  --color-sky-600: oklch(0.5 0.075 240);
+  --color-sky-700: oklch(0.44 0.07 240);
+  --color-sky-800: oklch(0.37 0.06 240);
+  --color-sky-900: oklch(0.3 0.05 240);
+  --color-sky-950: oklch(0.22 0.04 240);
+  --color-slate-50: oklch(0.99 0.003 95);
+  --color-slate-100: oklch(0.975 0.005 95);
+  --color-slate-200: oklch(0.945 0.007 95);
+  --color-slate-300: oklch(0.9 0.009 95);
+  --color-slate-400: oklch(0.74 0.01 95);
+  --color-slate-500: oklch(0.6 0.012 95);
+  --color-slate-600: oklch(0.48 0.012 95);
+  --color-slate-700: oklch(0.4 0.011 95);
+  --color-slate-800: oklch(0.31 0.009 95);
+  --color-slate-900: oklch(0.24 0.008 95);
+  --color-slate-950: oklch(0.18 0.007 95);
+  --color-zinc-50: oklch(0.99 0.003 95);
+  --color-zinc-100: oklch(0.975 0.005 95);
+  --color-zinc-200: oklch(0.945 0.007 95);
+  --color-zinc-300: oklch(0.9 0.009 95);
+  --color-zinc-400: oklch(0.74 0.01 95);
+  --color-zinc-500: oklch(0.6 0.012 95);
+  --color-zinc-600: oklch(0.48 0.012 95);
+  --color-zinc-700: oklch(0.4 0.011 95);
+  --color-zinc-800: oklch(0.31 0.009 95);
+  --color-zinc-900: oklch(0.24 0.008 95);
+  --color-zinc-950: oklch(0.18 0.007 95);
+  --color-gray-50: oklch(0.99 0.003 95);
+  --color-gray-100: oklch(0.975 0.005 95);
+  --color-gray-200: oklch(0.945 0.007 95);
+  --color-gray-300: oklch(0.9 0.009 95);
+  --color-gray-400: oklch(0.74 0.01 95);
+  --color-gray-500: oklch(0.6 0.012 95);
+  --color-gray-600: oklch(0.48 0.012 95);
+  --color-gray-700: oklch(0.4 0.011 95);
+  --color-gray-800: oklch(0.31 0.009 95);
+  --color-gray-900: oklch(0.24 0.008 95);
+  --color-gray-950: oklch(0.18 0.007 95);
+  --color-red-50: oklch(0.97 0.015 25);
+  --color-red-100: oklch(0.94 0.03 25);
+  --color-red-200: oklch(0.89 0.055 25);
+  --color-red-300: oklch(0.81 0.09 25);
+  --color-red-400: oklch(0.71 0.13 25);
+  --color-red-500: oklch(0.62 0.15 25);
+  --color-red-600: oklch(0.54 0.15 25);
+  --color-red-700: oklch(0.47 0.13 25);
+  --color-red-800: oklch(0.39 0.11 25);
+  --color-red-900: oklch(0.32 0.08 25);
+  --color-red-950: oklch(0.23 0.05 25);
+  --color-rose-50: oklch(0.97 0.015 25);
+  --color-rose-100: oklch(0.94 0.03 25);
+  --color-rose-200: oklch(0.89 0.055 25);
+  --color-rose-300: oklch(0.81 0.09 25);
+  --color-rose-400: oklch(0.71 0.13 25);
+  --color-rose-500: oklch(0.62 0.15 25);
+  --color-rose-600: oklch(0.54 0.15 25);
+  --color-rose-700: oklch(0.47 0.13 25);
+  --color-rose-800: oklch(0.39 0.11 25);
+  --color-rose-900: oklch(0.32 0.08 25);
+  --color-rose-950: oklch(0.23 0.05 25);
+  --color-amber-50: oklch(0.97 0.03 75);
+  --color-amber-100: oklch(0.94 0.06 75);
+  --color-amber-200: oklch(0.89 0.1 75);
+  --color-amber-300: oklch(0.83 0.13 75);
+  --color-amber-400: oklch(0.7 0.13 75);
+  --color-amber-500: oklch(0.6 0.12 75);
+  --color-amber-600: oklch(0.53 0.11 75);
+  --color-amber-700: oklch(0.46 0.1 75);
+  --color-amber-800: oklch(0.39 0.08 75);
+  --color-amber-900: oklch(0.32 0.06 75);
+  --color-amber-950: oklch(0.23 0.04 75);
+  --color-yellow-50: oklch(0.97 0.03 75);
+  --color-yellow-100: oklch(0.94 0.06 75);
+  --color-yellow-200: oklch(0.89 0.1 75);
+  --color-yellow-300: oklch(0.83 0.13 75);
+  --color-yellow-400: oklch(0.7 0.13 75);
+  --color-yellow-500: oklch(0.6 0.12 75);
+  --color-yellow-600: oklch(0.53 0.11 75);
+  --color-yellow-700: oklch(0.46 0.1 75);
+  --color-yellow-800: oklch(0.39 0.08 75);
+  --color-yellow-900: oklch(0.32 0.06 75);
+  --color-yellow-950: oklch(0.23 0.04 75);
+  --color-emerald-50: oklch(0.97 0.02 155);
+  --color-emerald-100: oklch(0.94 0.04 155);
+  --color-emerald-200: oklch(0.89 0.07 155);
+  --color-emerald-300: oklch(0.82 0.11 155);
+  --color-emerald-400: oklch(0.73 0.14 155);
+  --color-emerald-500: oklch(0.64 0.14 155);
+  --color-emerald-600: oklch(0.55 0.13 155);
+  --color-emerald-700: oklch(0.47 0.11 155);
+  --color-emerald-800: oklch(0.4 0.09 155);
+  --color-emerald-900: oklch(0.33 0.07 155);
+  --color-emerald-950: oklch(0.24 0.05 155);
+  --color-green-50: oklch(0.97 0.02 155);
+  --color-green-100: oklch(0.94 0.04 155);
+  --color-green-200: oklch(0.89 0.07 155);
+  --color-green-300: oklch(0.82 0.11 155);
+  --color-green-400: oklch(0.73 0.14 155);
+  --color-green-500: oklch(0.64 0.14 155);
+  --color-green-600: oklch(0.55 0.13 155);
+  --color-green-700: oklch(0.47 0.11 155);
+  --color-green-800: oklch(0.4 0.09 155);
+  --color-green-900: oklch(0.33 0.07 155);
+  --color-green-950: oklch(0.24 0.05 155);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: oklch(0.99 0.003 95);
+  --foreground: oklch(0.24 0.008 95);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-/* Tailwind v4 deja los botones con cursor de flecha: mano en todos los que se pueden usar */
 @layer base {
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -28,7 +175,43 @@
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--background) !important;
+  color: var(--foreground) !important;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+::selection {
+  background: var(--color-blue-200);
+  color: var(--color-slate-950);
+}
+
+@keyframes dialogo-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-dialogo-in {
+  animation: dialogo-fade-in 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
 }

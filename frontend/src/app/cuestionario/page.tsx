@@ -1,383 +1,448 @@
 "use client";
 
-// CU026 - Completar Cuestionario (actor: Candidato)
-
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import PopupConfirmacion from "@/components/ui/PopupConfirmacion";
-import PopupError from "@/components/ui/PopupError";
+import { AuthGuard } from "@/components/auth/AuthGuard";
+import { DialogoMensaje } from "@/components/ui/DialogoMensaje";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL } from "@/components/ui/estilos";
+import { emitirAlertaSonora } from "@/lib/alertaSonora";
 import {
-    CuestionarioCerradoError,
-    guardarBloque,
-    iniciarCuestionario,
-    obtenerCuestionarioActual,
-    recuperarBloque,
+  CuestionarioCerradoError,
+  guardarBloque,
+  iniciarCuestionario,
+  obtenerCuestionarioActual,
+  recuperarBloque,
 } from "@/services/cuestionarioService";
-import { BloqueCuestionario, CuestionarioActual, MotivoCierre } from "@/types/cuestionario";
+import type {
+  BloqueCuestionario,
+  CuestionarioActual,
+  MotivoCierre,
+} from "@/types/cuestionario";
 
 type Pantalla =
-    | { tipo: "cargando" }
-    | { tipo: "instrucciones" }
-    | { tipo: "bloque"; bloque: BloqueCuestionario }
-    | { tipo: "cerrado"; motivo: MotivoCierre }
-    | { tipo: "completado" };
+  | { tipo: "cargando" }
+  | { tipo: "instrucciones" }
+  | { tipo: "bloque"; bloque: BloqueCuestionario }
+  | { tipo: "cerrado"; motivo: MotivoCierre }
+  | { tipo: "completado" };
 
 const MENSAJES_CIERRE: Record<MotivoCierre, { titulo: string; detalle: string }> = {
-    // 1.B
-    SIN_CONTESTAR: {
-        titulo: "Se ha superado el tiempo máximo para poder responder el cuestionario.",
-        detalle: 'El cuestionario quedará registrado como "Sin Contestar".',
-    },
-    // 1.A
-    INCOMPLETO: {
-        titulo: "Se ha superado el tiempo máximo para poder responder el cuestionario.",
-        detalle: 'El cuestionario quedará registrado como "Incompleto".',
-    },
-    // Precondición: cantidad máxima de accesos
-    ACCESOS_SUPERADOS: {
-        titulo: "Se ha superado la cantidad máxima de accesos permitidos.",
-        detalle: 'El cuestionario quedará registrado como "Incompleto".',
-    },
+  SIN_CONTESTAR: {
+    titulo: "Se ha superado el tiempo máximo para poder responder el cuestionario.",
+    detalle: 'El cuestionario quedará registrado como "Sin Contestar".',
+  },
+  INCOMPLETO: {
+    titulo: "Se ha superado el tiempo máximo para poder responder el cuestionario.",
+    detalle: 'El cuestionario quedará registrado como "Incompleto".',
+  },
+  ACCESOS_SUPERADOS: {
+    titulo: "Se ha superado la cantidad máxima de accesos permitidos.",
+    detalle: 'El cuestionario quedará registrado como "Incompleto".',
+  },
 };
 
-const CLASE_BOTON_PRIMARIO =
-    "rounded bg-[#1565c0] px-6 py-2 text-sm font-bold text-white disabled:opacity-50";
-const CLASE_BOTON_SECUNDARIO =
-    "rounded border border-gray-400 bg-gray-100 px-6 py-2 text-sm text-gray-700 disabled:opacity-50";
-
-async function emitirAlerta() {
-    if (!window.AudioContext || !navigator.userActivation?.hasBeenActive) return;
-
-    const audio = new AudioContext();
-    try {
-        await audio.resume();
-        const tono = audio.createOscillator();
-        const volumen = audio.createGain();
-        tono.frequency.value = 440;
-        volumen.gain.value = 0.05;
-        tono.connect(volumen).connect(audio.destination);
-        await new Promise<void>((resolver) => {
-            tono.onended = () => resolver();
-            tono.start();
-            tono.stop(audio.currentTime + 0.15);
-        });
-    } finally {
-        await audio.close();
-    }
-}
-
-function alertar() {
-    void emitirAlerta().catch(() => {});
+function MarcoPantalla({
+  titulo,
+  subtitulo,
+  children,
+}: {
+  titulo: string;
+  subtitulo?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="mx-auto w-full max-w-xl">
+      <header className="mb-7 border-b-2 border-slate-900/80 pb-4">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+          Portal del Candidato
+        </p>
+        <h1 className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900">
+          Cuestionario – {titulo}
+        </h1>
+        {subtitulo && <p className="mt-1 text-xs text-slate-500">{subtitulo}</p>}
+      </header>
+      <div>{children}</div>
+    </section>
+  );
 }
 
 export default function CompletarCuestionarioPage() {
-    const router = useRouter();
+  return (
+    <AuthGuard rolRequerido="CANDIDATO">
+      <CompletarCuestionarioContenido />
+    </AuthGuard>
+  );
+}
 
-    const [cuestionario, setCuestionario] = useState<CuestionarioActual | null>(null);
-    const [pantalla, setPantalla] = useState<Pantalla>({ tipo: "cargando" });
-    const [respuestas, setRespuestas] = useState<Record<number, number>>({});
-    const [faltanResponder, setFaltanResponder] = useState(false);
-    const [procesando, setProcesando] = useState(false);
-    const [confirmarSalida, setConfirmarSalida] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+function CompletarCuestionarioContenido() {
+  const router = useRouter();
 
-    // En desarrollo React ejecuta los efectos dos veces: evita iniciar el cuestionario dos veces
-    const inicializado = useRef(false);
+  const [cuestionario, setCuestionario] = useState<CuestionarioActual | null>(null);
+  const [pantalla, setPantalla] = useState<Pantalla>({ tipo: "cargando" });
+  const [respuestas, setRespuestas] = useState<Record<number, number>>({});
+  const [faltanResponder, setFaltanResponder] = useState(false);
+  const [procesando, setProcesando] = useState(false);
+  const [confirmarSalida, setConfirmarSalida] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-    const volverAlMenu = () => router.push("/");
+  const inicializado = useRef(false);
 
-    const mostrarError = (err: unknown, porDefecto: string) =>
-        setError(err instanceof Error ? err.message : porDefecto);
+  const volverAlMenu = () => router.push("/");
 
-    const cerrarCuestionario = (motivo: MotivoCierre) => {
-        setPantalla({ tipo: "cerrado", motivo });
-        alertar();
-    };
+  const mostrarError = (err: unknown, porDefecto: string) =>
+    setError(err instanceof Error ? err.message : porDefecto);
 
-    const cargarBloque = async (nroBloque: number) => {
-        const bloque = await recuperarBloque(nroBloque);
-        setRespuestas({});
-        setFaltanResponder(false);
-        setPantalla({ tipo: "bloque", bloque });
-        window.scrollTo({ top: 0 });
-    };
+  const cerrarCuestionario = (motivo: MotivoCierre) => {
+    setPantalla({ tipo: "cerrado", motivo });
+    emitirAlertaSonora();
+  };
 
-    // Pasos 3 y 4 (o 1.C si ya estaba en proceso)
-    const comenzar = async () => {
-        setProcesando(true);
-        try {
-            const nroBloque = await iniciarCuestionario();
-            await cargarBloque(nroBloque);
-        } catch (err) {
-            if (err instanceof CuestionarioCerradoError) {
-                cerrarCuestionario(err.motivo);
-            } else {
-                mostrarError(err, "No se pudo iniciar el cuestionario.");
-            }
-        } finally {
-            setProcesando(false);
+  const cargarBloque = async (nroBloque: number) => {
+    const bloque = await recuperarBloque(nroBloque);
+    setRespuestas({});
+    setFaltanResponder(false);
+    setPantalla({ tipo: "bloque", bloque });
+    window.scrollTo({ top: 0 });
+  };
+
+  const comenzar = async () => {
+    setProcesando(true);
+    try {
+      const nroBloque = await iniciarCuestionario();
+      await cargarBloque(nroBloque);
+    } catch (err) {
+      if (err instanceof CuestionarioCerradoError) {
+        cerrarCuestionario(err.motivo);
+      } else {
+        mostrarError(err, "No se pudo iniciar el cuestionario.");
+      }
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  useEffect(() => {
+    if (inicializado.current) return;
+    inicializado.current = true;
+
+    (async () => {
+      try {
+        const actual = await obtenerCuestionarioActual();
+        setCuestionario(actual);
+
+        switch (actual.estado) {
+          case "ACTIVO":
+            setPantalla({ tipo: "instrucciones" });
+            break;
+          case "EN_PROCESO":
+            await comenzar();
+            break;
+          case "COMPLETO":
+            setPantalla({ tipo: "completado" });
+            break;
+          case "INCOMPLETO":
+          case "SIN_CONTESTAR":
+            cerrarCuestionario(actual.estado);
+            break;
         }
-    };
+      } catch (err) {
+        mostrarError(err, "No se pudo recuperar el cuestionario.");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    useEffect(() => {
-        if (inicializado.current) return;
-        inicializado.current = true;
+  const avanzar = async (e?: FormEvent<HTMLFormElement>) => {
+    e?.preventDefault();
+    if (!cuestionario || pantalla.tipo !== "bloque" || procesando) return;
+    const { bloque } = pantalla;
 
-        (async () => {
-            try {
-                const actual = await obtenerCuestionarioActual();
-                setCuestionario(actual);
-
-                switch (actual.estado) {
-                    case "ACTIVO":
-                        setPantalla({ tipo: "instrucciones" }); // Paso 1
-                        break;
-                    case "EN_PROCESO":
-                        await comenzar(); // 1.C: sigue en el bloque pendiente
-                        break;
-                    case "COMPLETO":
-                        setPantalla({ tipo: "completado" });
-                        break;
-                    case "INCOMPLETO":
-                    case "SIN_CONTESTAR":
-                        cerrarCuestionario(actual.estado);
-                        break;
-                }
-            } catch (err) {
-                mostrarError(err, "No se pudo recuperar el cuestionario.");
-            }
-        })();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    // Pasos 5 a 8
-    const avanzar = async () => {
-        if (!cuestionario || pantalla.tipo !== "bloque") return;
-        const { bloque } = pantalla;
-
-        // 6.A: tienen que estar todas respondidas; se conservan las ya marcadas
-        const sinResponder = bloque.preguntas.filter((p) => respuestas[p.idPregCuest] === undefined);
-        if (sinResponder.length > 0) {
-            setFaltanResponder(true);
-            alertar();
-            document
-                .getElementById(`pregunta-${sinResponder[0].idPregCuest}`)
-                ?.scrollIntoView({ behavior: "smooth", block: "center" });
-            return;
-        }
-
-        setProcesando(true);
-        try {
-            // Paso 7
-            const resultado = await guardarBloque(
-                bloque.nroBloque,
-                bloque.preguntas.map((p) => ({
-                    idPregCuest: p.idPregCuest,
-                    idOpcionPregunta: respuestas[p.idPregCuest],
-                }))
-            );
-
-            if (resultado.estado === "COMPLETO") {
-                setPantalla({ tipo: "completado" });
-            } else if (resultado.siguienteBloque !== undefined) {
-                await cargarBloque(resultado.siguienteBloque);
-            } else {
-                throw new Error("El servidor no informó el siguiente bloque.");
-            }
-        } catch (err) {
-            if (err instanceof CuestionarioCerradoError) {
-                cerrarCuestionario(err.motivo);
-            } else {
-                mostrarError(err, "No se pudo guardar el bloque.");
-            }
-        } finally {
-            setProcesando(false);
-        }
-    };
-
-    const responder = (idPregCuest: number, idOpcionPregunta: number) =>
-        setRespuestas((prev) => ({ ...prev, [idPregCuest]: idOpcionPregunta }));
-
-    // ------------------------------------------------------------ vistas
-
-    const renderInstrucciones = () => (
-        <div className="space-y-4">
-            <h2 className="text-sm font-bold text-gray-700">Instrucciones</h2>
-            <div className="max-h-80 overflow-y-auto whitespace-pre-line rounded bg-white p-4 text-sm leading-relaxed text-gray-700">
-                {cuestionario?.instrucciones}
-            </div>
-            <div className="flex justify-end gap-2">
-                {/* 2.A */}
-                <button onClick={volverAlMenu} disabled={procesando} className={CLASE_BOTON_SECUNDARIO}>
-                    Cancelar
-                </button>
-                {/* Paso 2 */}
-                <button
-                    onClick={comenzar}
-                    disabled={procesando}
-                    className={CLASE_BOTON_PRIMARIO}
-                >
-                    {procesando ? "Preparando..." : "Aceptar"}
-                </button>
-            </div>
-        </div>
+    const sinResponder = bloque.preguntas.filter(
+      (p) => respuestas[p.idPregCuest] === undefined,
     );
+    if (sinResponder.length > 0) {
+      setFaltanResponder(true);
+      emitirAlertaSonora();
+      const reduceMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById(`pregunta-${sinResponder[0].idPregCuest}`)?.scrollIntoView({
+        behavior: reduceMovimiento ? "auto" : "smooth",
+        block: "center",
+      });
+      return;
+    }
 
-    const renderBloque = (bloque: BloqueCuestionario) => {
-        const esUltimo = bloque.nroBloque >= bloque.totalBloques;
-        const respondidas = bloque.preguntas.filter((p) => respuestas[p.idPregCuest] !== undefined).length;
+    setProcesando(true);
+    try {
+      const resultado = await guardarBloque(
+        bloque.nroBloque,
+        bloque.preguntas.map((p) => ({
+          idPregCuest: p.idPregCuest,
+          idOpcionPregunta: respuestas[p.idPregCuest],
+        })),
+      );
 
-        return (
-            <div className="space-y-4">
-                <div className="flex items-center justify-between text-xs text-gray-600">
-                    <span className="font-semibold">
-                        Bloque {bloque.nroBloque} de {bloque.totalBloques}
-                    </span>
-                    <span>
-                        {respondidas} de {bloque.preguntas.length} respondidas
-                    </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded bg-gray-300">
-                    <div
-                        className="h-full bg-[#1565c0] transition-all"
-                        style={{ width: `${((bloque.nroBloque - 1) / bloque.totalBloques) * 100}%` }}
-                    />
-                </div>
+      if (resultado.estado === "COMPLETO") {
+        setPantalla({ tipo: "completado" });
+      } else if (resultado.siguienteBloque !== undefined) {
+        await cargarBloque(resultado.siguienteBloque);
+      } else {
+        throw new Error("El servidor no informó el siguiente bloque.");
+      }
+    } catch (err) {
+      if (err instanceof CuestionarioCerradoError) {
+        cerrarCuestionario(err.motivo);
+      } else {
+        mostrarError(err, "No se pudo guardar el bloque.");
+      }
+    } finally {
+      setProcesando(false);
+    }
+  };
 
-                {faltanResponder ? (
-                    <p role="alert" className="rounded border border-red-300 bg-red-50 px-4 py-2 text-center text-xs font-semibold text-red-700">
-                        ⚠ Quedaron preguntas sin responder
-                    </p>
-                ) : (
-                    <p className="rounded border border-yellow-300 bg-yellow-50 px-4 py-2 text-center text-xs font-semibold text-yellow-800">
-                        ⚠ Una vez que avance no podrá modificar las respuestas de este bloque
-                    </p>
-                )}
+  const responder = (idPregCuest: number, idOpcionPregunta: number) =>
+    setRespuestas((prev) => ({ ...prev, [idPregCuest]: idOpcionPregunta }));
 
-                <ol className="space-y-3">
-                    {bloque.preguntas.map((p) => {
-                        const marcada = respuestas[p.idPregCuest];
-                        const pendiente = faltanResponder && marcada === undefined;
-                        return (
-                            <li
-                                key={p.idPregCuest}
-                                id={`pregunta-${p.idPregCuest}`}
-                                className={`rounded border bg-white p-4 ${pendiente ? "border-red-400" : "border-transparent"}`}
-                            >
-                                <fieldset>
-                                    <legend className="text-sm font-semibold text-gray-800">
-                                        {p.nroOrden}. {p.textoPregunta}
-                                    </legend>
-                                    {p.descripcion && (
-                                        <p className="mt-1 text-xs text-gray-500">{p.descripcion}</p>
-                                    )}
-                                    <div className="mt-3 space-y-1">
-                                        {[...p.opciones]
-                                            .sort((a, b) => a.orden - b.orden)
-                                            .map((o) => (
-                                                <label
-                                                    key={o.idOpcionPregunta}
-                                                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-gray-700 hover:bg-blue-50"
-                                                >
-                                                    <input
-                                                        type="radio"
-                                                        name={`pregunta-${p.idPregCuest}`}
-                                                        checked={marcada === o.idOpcionPregunta}
-                                                        onChange={() => responder(p.idPregCuest, o.idOpcionPregunta)}
-                                                        disabled={procesando}
-                                                        className="accent-[#1565c0]"
-                                                    />
-                                                    {o.descripcion}
-                                                </label>
-                                            ))}
-                                    </div>
-                                    {pendiente && (
-                                        <p className="mt-2 text-xs text-red-600">Esta pregunta no fue respondida.</p>
-                                    )}
-                                </fieldset>
-                            </li>
-                        );
-                    })}
-                </ol>
-
-                <div className="flex justify-between">
-                    <button
-                        onClick={() => setConfirmarSalida(true)}
-                        disabled={procesando}
-                        className={CLASE_BOTON_SECUNDARIO}
-                    >
-                        Salir
-                    </button>
-                    <button onClick={avanzar} disabled={procesando} className={CLASE_BOTON_PRIMARIO}>
-                        {procesando ? "Guardando..." : esUltimo ? "Finalizar" : "Siguiente ▶"}
-                    </button>
-                </div>
-            </div>
-        );
-    };
-
-    const renderMensaje = (titulo: string, detalle: string, exito: boolean) => (
-        <div className="flex flex-col items-center gap-5 py-8 text-center">
-            <p
-                className={`rounded border px-6 py-3 text-sm font-bold ${
-                    exito
-                        ? "border-green-300 bg-green-100 text-green-800"
-                        : "border-orange-300 bg-orange-50 text-orange-800"
-                }`}
-            >
-                {titulo}
-            </p>
-            <p className="max-w-md text-sm text-gray-600">{detalle}</p>
-            <button onClick={volverAlMenu} className={CLASE_BOTON_PRIMARIO}>
-                Aceptar
-            </button>
+  const renderInstrucciones = () => (
+    <MarcoPantalla
+      titulo="Instrucciones"
+      subtitulo={
+        cuestionario?.nombreCandidato
+          ? `${cuestionario.nombreCandidato} · Lea atentamente las pautas antes de iniciar su cuestionario`
+          : "Lea atentamente las pautas antes de iniciar su cuestionario"
+      }
+    >
+      <div className="space-y-5">
+        <div className="rounded-xl border border-slate-300 bg-slate-200/80 px-5 py-3.5 text-center text-xs font-bold uppercase tracking-wide text-slate-800">
+          Bienvenido al sistema de evaluación. Por favor, lea atentamente las siguientes
+          instrucciones antes de comenzar:
         </div>
-    );
 
-    const renderContenido = () => {
-        switch (pantalla.tipo) {
-            case "cargando":
-                return <p className="py-10 text-center text-sm text-gray-600">Cargando cuestionario...</p>;
-            case "instrucciones":
-                return renderInstrucciones();
-            case "bloque":
-                return renderBloque(pantalla.bloque);
-            case "cerrado": {
-                const m = MENSAJES_CIERRE[pantalla.motivo];
-                return renderMensaje(m.titulo, m.detalle, false);
-            }
-            case "completado":
-                return renderMensaje(
-                    "El cuestionario ha sido completado con éxito",
-                    'Los resultados han sido guardados y el estado del cuestionario cambió a "Completo".',
-                    true
-                );
-        }
-    };
+        <div className="max-h-96 overflow-y-auto whitespace-pre-line rounded-xl border border-slate-300 bg-slate-100/90 px-5 py-4 text-sm leading-relaxed text-slate-800 shadow-inner">
+          {cuestionario?.instrucciones}
+        </div>
 
-    const enWizard = pantalla.tipo === "bloque";
+        <div className="flex justify-center gap-6 pt-2">
+          <button
+            type="button"
+            onClick={volverAlMenu}
+            disabled={procesando}
+            className={BOTON_CANCELAR}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={() => void comenzar()}
+            disabled={procesando}
+            className={BOTON_PRINCIPAL}
+          >
+            {procesando ? "Preparando…" : "Aceptar"}
+          </button>
+        </div>
+      </div>
+    </MarcoPantalla>
+  );
+
+  const renderBloque = (bloque: BloqueCuestionario) => {
+    const esUltimo = bloque.nroBloque >= bloque.totalBloques;
+    const avance = Math.round((bloque.nroBloque / Math.max(bloque.totalBloques, 1)) * 100);
+    const respondidas = bloque.preguntas.filter(
+      (p) => respuestas[p.idPregCuest] !== undefined,
+    ).length;
 
     return (
-        <main className="min-h-screen bg-white p-6 text-black">
-            <div className="mx-auto max-w-3xl bg-[#e5e5e5] shadow">
-                <header className="flex items-center justify-between bg-[#0078d4] px-4 py-2 text-white">
-                    <h1 className="font-bold">Cuestionario</h1>
-                    {cuestionario && <span className="text-xs">{cuestionario.nombreCandidato}</span>}
-                </header>
+      <MarcoPantalla
+        titulo="Preguntas"
+        subtitulo={`Bloque ${bloque.nroBloque} de ${bloque.totalBloques} · ${respondidas} de ${bloque.preguntas.length} respondidas`}
+      >
+        <form onSubmit={(e) => void avanzar(e)} className="space-y-7" noValidate>
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-xs font-semibold text-amber-900">
+            Una vez que avance no podrá modificar las respuestas de este bloque.
+          </p>
 
-                <div className="p-4">{renderContenido()}</div>
+          {bloque.preguntas.map((p) => {
+            const marcada = respuestas[p.idPregCuest];
+            const faltaResponder = faltanResponder && marcada === undefined;
+            return (
+              <div
+                key={p.idPregCuest}
+                id={`pregunta-${p.idPregCuest}`}
+                role="radiogroup"
+                aria-labelledby={`enunciado-${p.idPregCuest}`}
+                className={`space-y-2.5 rounded-2xl border p-4 transition-colors ${
+                  faltaResponder
+                    ? "border-red-300 bg-red-50/40"
+                    : "border-slate-200/80 bg-slate-50/50"
+                }`}
+              >
+                <div className="space-y-1 text-center">
+                  <p
+                    id={`enunciado-${p.idPregCuest}`}
+                    className="text-sm font-bold leading-snug text-slate-900"
+                  >
+                    {p.nroOrden}. {p.textoPregunta}
+                  </p>
+                  {p.descripcion && <p className="text-xs text-slate-500">{p.descripcion}</p>}
+                </div>
+
+                {faltaResponder && (
+                  <p
+                    role="alert"
+                    className="flex items-center justify-center gap-1.5 text-xs font-semibold text-red-600"
+                  >
+                    <span aria-hidden>⚠</span> Pregunta sin responder
+                  </p>
+                )}
+
+                <div className="space-y-2 pt-1">
+                  {[...p.opciones]
+                    .sort((a, b) => a.orden - b.orden)
+                    .map((o) => {
+                      const seleccionada = marcada === o.idOpcionPregunta;
+                      return (
+                        <label
+                          key={o.idOpcionPregunta}
+                          className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
+                            seleccionada
+                              ? "bg-blue-100 text-blue-900 ring-1 ring-inset ring-blue-300"
+                              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          } has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-400`}
+                        >
+                          <span className="leading-snug">{o.descripcion}</span>
+                          <input
+                            type="radio"
+                            name={`pregunta-${p.idPregCuest}`}
+                            value={o.idOpcionPregunta}
+                            checked={seleccionada}
+                            onChange={() => responder(p.idPregCuest, o.idOpcionPregunta)}
+                            disabled={procesando}
+                            className="h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
+                          />
+                        </label>
+                      );
+                    })}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Barra de progreso */}
+          <div className="space-y-2 pt-1">
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={avance}
+              aria-label="Avance del cuestionario"
+              className="mx-auto h-4 w-4/5 overflow-hidden rounded-lg border border-slate-400 bg-white p-0.5 shadow-inner"
+            >
+              <div
+                className="h-full rounded-md bg-blue-400 transition-all duration-300"
+                style={{ width: `${avance}%` }}
+              />
             </div>
+            <p className="text-center text-xs font-medium text-slate-500">
+              Bloque {bloque.nroBloque} de {bloque.totalBloques} ({avance}%)
+            </p>
+          </div>
 
-            {confirmarSalida && enWizard && (
-                <PopupConfirmacion
-                    titulo="Salir del cuestionario"
-                    mensaje="Las respuestas de este bloque no se guardarán. Podrás continuar más tarde desde este bloque. ¿Desea salir?"
-                    onSi={volverAlMenu}
-                    onNo={() => setConfirmarSalida(false)}
-                />
-            )}
-
-            {error && <PopupError mensaje={error} onCerrar={() => setError(null)} />}
-        </main>
+          <div className="flex justify-center gap-6 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              onClick={() => setConfirmarSalida(true)}
+              disabled={procesando}
+              className={BOTON_CANCELAR}
+            >
+              Cancelar
+            </button>
+            <button type="submit" disabled={procesando} className={BOTON_PRINCIPAL}>
+              {procesando ? "Guardando…" : esUltimo ? "Finalizar" : "Siguiente"}
+            </button>
+          </div>
+        </form>
+      </MarcoPantalla>
     );
+  };
+
+  const renderMensaje = (
+    tituloPantalla: string,
+    tituloMensaje: string,
+    detalle: string,
+    exito: boolean,
+  ) => (
+    <MarcoPantalla titulo={tituloPantalla}>
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div
+          className={`mx-auto inline-block rounded-xl border px-5 py-3 text-sm font-bold ${
+            exito
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border-amber-200 bg-amber-50 text-amber-900"
+          }`}
+        >
+          {tituloMensaje}
+        </div>
+        <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-slate-600">{detalle}</p>
+        <div className="mt-6 flex justify-center">
+          <button type="button" onClick={volverAlMenu} className={BOTON_PRINCIPAL}>
+            Aceptar
+          </button>
+        </div>
+      </div>
+    </MarcoPantalla>
+  );
+
+  const renderContenido = () => {
+    switch (pantalla.tipo) {
+      case "cargando":
+        return (
+          <MarcoPantalla titulo="Acceso" subtitulo="Verificando estado del cuestionario asignado">
+            <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-500 shadow-sm">
+              Cargando cuestionario…
+            </div>
+          </MarcoPantalla>
+        );
+      case "instrucciones":
+        return renderInstrucciones();
+      case "bloque":
+        return renderBloque(pantalla.bloque);
+      case "cerrado": {
+        const m = MENSAJES_CIERRE[pantalla.motivo];
+        return renderMensaje("Tiempo Terminado", m.titulo, m.detalle, false);
+      }
+      case "completado":
+        return renderMensaje(
+          "Finalizado",
+          "El cuestionario ha sido completado con éxito.",
+          'Los resultados han sido guardados y el estado del cuestionario cambió a "Completo".',
+          true,
+        );
+    }
+  };
+
+  return (
+    <>
+      {renderContenido()}
+
+      {confirmarSalida && pantalla.tipo === "bloque" && (
+        <DialogoMensaje
+          tipo="advertencia"
+          titulo="Salir del cuestionario"
+          texto="Las respuestas de este bloque no se guardarán. Podrá continuar más tarde desde este bloque siempre que se encuentre dentro del plazo de validez. ¿Desea salir?"
+          textoCancelar="Continuar aquí"
+          textoAceptar="Salir"
+          onCancelar={() => setConfirmarSalida(false)}
+          onAceptar={volverAlMenu}
+        />
+      )}
+
+      {error && (
+        <DialogoMensaje
+          tipo="error"
+          titulo="Error"
+          texto={error}
+          onAceptar={() => setError(null)}
+        />
+      )}
+    </>
+  );
 }
