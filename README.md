@@ -8,7 +8,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 
 ## Estado general del proyecto
 
-- **Base de datos:** PostgreSQL 17 mediante Docker ([`database/docker-compose.yml`](database/docker-compose.yml)), con esquema actualmente generado por Hibernate (`ddl-auto=create`) y datos iniciales en [`backend/src/main/resources/data.sql`](backend/src/main/resources/data.sql).
+- **Base de datos:** PostgreSQL 17 mediante Docker ([`database/docker-compose.yml`](database/docker-compose.yml)), con esquema creado por [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql) (Hibernate solo lo valida con `ddl-auto=validate`) y datos iniciales en [`backend/src/main/resources/data.sql`](backend/src/main/resources/data.sql).
 - **Backend:** API REST en Spring Boot 4.1.3 (Java 21), Spring Data JPA, Spring Security (JWT stateless), Validation, OpenAPI/Swagger, Apache POI, PostgreSQL Driver y Lombok, en el paquete `com.g14.capitalhumano`.
 - **Frontend:** Aplicación web en Next.js 15 (`15.5.29`), React 19 (`19.1.0`), TypeScript 5 y Tailwind CSS 4 en [`frontend/`](frontend/).
 - **Pruebas:** Suite de 18 clases de prueba en `backend/src/test/` (126 ejecuciones documentadas con PostgreSQL) detalladas en [`docs/pruebas-backend-por-capa.md`](docs/pruebas-backend-por-capa.md).
@@ -57,7 +57,8 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 - [ ] **CU 17 (Dar de alta factor):** implementar servicio/gestor y endpoint `POST` en backend.
 - [ ] **CU 24 y CU 29 en Frontend (Next.js):** construir las pantallas de gestión y alta de opciones de respuesta conectadas a `/api/opciones-respuesta`.
 - [ ] **Cuatro patrones de diseño:** seleccionar, implementar y documentar explícitamente 4 patrones de diseño adicionales (además de DAO).
-- [ ] **Scripts SQL de entrega (DDL + Seed):** proveer el script explícito de creación de tablas (en [`database/scripts/`](database/scripts/), hoy vacío porque Hibernate usa `ddl-auto=create`) y ampliar `data.sql` con datos suficientes para probar todos los CUs de DESO.
+- [x] **Script de creación de tablas (DDL):** [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql), basado en el DER corregido. Hibernate valida que las entidades coincidan (`ddl-auto=validate`).
+- [ ] **Seed:** ampliar `data.sql` con datos suficientes para probar todos los CUs de DESO.
 - [ ] **Cobertura de tests unitarios (≥ 80% en al menos 3 archivos de `service/`):** configurar reporte de cobertura (por ejemplo, plugin JaCoCo en `backend/pom.xml`), verificar el mínimo en 3 servicios con JUnit 5 + Mockito y agregar tests unitarios para los nuevos casos de uso.
 - [ ] **Endpoints y documentación final:** completar la sección de endpoints de ejemplo al incorporar CU 06, CU 09, CU 13 y CU 17.
 - [ ] *(Opcional)* **CU 33 (Generar pregunta con IA)**, Javadoc en clases/métodos y revisión de prácticas valoradas (principios SOLID, `Optional`/Generics/interfaces funcionales/`java.time`, Gitflow o Feature Branch con Conventional Commits).
@@ -92,6 +93,7 @@ TP-DESO/
 │   │   └── service/         # Gestores de negocio
 │   ├── src/main/resources/
 │   │   ├── application.properties
+│   │   ├── schema.sql       # Creación de tablas (DDL)
 │   │   └── data.sql         # Datos iniciales de prueba
 │   └── src/test/java/       # Pruebas unitarias, HTTP, repositorios e integración
 ├── frontend/
@@ -131,7 +133,7 @@ docker compose up -d postgres
 - **PostgreSQL 17:** `localhost:5433` — base `capital_humano`, usuario/contraseña `postgres` / `postgres`.
 - **pgAdmin 4 (opcional):** `http://localhost:5050` — email/contraseña `admin@tp.com` / `admin`.
 
-> **Nota:** Con la configuración actual (`spring.docker.compose.enabled=true`, `spring.jpa.hibernate.ddl-auto=create` y `spring.sql.init.mode=always`), al iniciar el backend se levanta automáticamente el contenedor `postgres` (con Docker en ejecución) y se cargan el esquema y los datos iniciales (`backend/src/main/resources/data.sql`).
+> **Nota:** Con la configuración actual (`spring.docker.compose.enabled=true`, `spring.jpa.hibernate.ddl-auto=validate` y `spring.sql.init.mode=always`), al iniciar el backend se levanta automáticamente el contenedor `postgres` (con Docker en ejecución), se recrean las tablas con `schema.sql`, se cargan los datos de `data.sql` y Hibernate valida que las entidades coincidan con las tablas.
 
 ### 2. Backend (Spring Boot)
 
