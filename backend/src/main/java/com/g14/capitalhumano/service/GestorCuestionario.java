@@ -34,6 +34,7 @@ import com.g14.capitalhumano.entity.Puesto;
 import com.g14.capitalhumano.entity.ResultadoFactor;
 import com.g14.capitalhumano.entity.ResultadoCompetencia;
 import com.g14.capitalhumano.exception.PlazoInicioVencidoException;
+import com.g14.capitalhumano.service.estado.EstadoCuestionarioState;
 
 import lombok.RequiredArgsConstructor;
 
@@ -55,41 +56,34 @@ public class GestorCuestionario {
                 "No existe cuestionario con ID " + cuestionarioId
         ));
         
-        // El cuestionario se encuentra en el estado activo
-        switch(cuestionario.getEstado()){
-            case EstadoCuestionario.COMPLETO -> {
-                throw new IllegalStateException("El cuestionario ya fue completado");
-            }
-            case EstadoCuestionario.INCOMPLETO -> {
-                throw new IllegalStateException("El cuestionario quedó incompleto y ya no se puede continuar");
-            }
-            case EstadoCuestionario.SIN_CONTESTAR -> {
-                throw new PlazoInicioVencidoException();
-            }
-            case EN_PROCESO -> {
-                int nroBloque = primerBloquePendiente(cuestionario);
-                registrarAcceso(cuestionario);
-                return nroBloque;
-            }
-            case ACTIVO -> {
-                verificarPlazoParaIniciar(cuestionario);
-                // Los cuestionarios antiguos sin modelo asignado se preparan al iniciar.
-                if (bloquePreguntasDAO.recuperarBloquesPorCuestionario(cuestionarioId).isEmpty()) {
-                    prepararCuestionarios(cuestionario.getEvaluacion().getPuesto(), List.of(cuestionario));
-                }
-                cuestionario.setFechaHoraInicio(LocalDateTime.now());
-                cuestionario.setEstado(EstadoCuestionario.EN_PROCESO);
-                if (cuestionario.getTiempoMaximo() == null) {
-                    cuestionario.setTiempoMaximo(obtenerLimite("MINUTOS_MAXIMO_CUESTIONARIO"));
-                }
-                if (cuestionario.getMaximoAccesos() == null) {
-                    cuestionario.setMaximoAccesos(obtenerLimite("MAXIMO_ACCESOS_CUESTIONARIO"));
-                }
-                registrarAcceso(cuestionario);
-                return primerBloquePendiente(cuestionario);
-            }
+        // Patrón State: el estado del cuestionario decide qué hacer al iniciarlo.
+        return EstadoCuestionarioState.de(cuestionario.getEstado()).iniciar(this, cuestionario);
+    }
+
+    /** Lo usa ActivoState: primer ingreso, el cuestionario pasa a EN_PROCESO. */
+    public int comenzar(Cuestionario cuestionario) {
+        verificarPlazoParaIniciar(cuestionario);
+        // Los cuestionarios antiguos sin modelo asignado se preparan al iniciar.
+        if (bloquePreguntasDAO.recuperarBloquesPorCuestionario(cuestionario.getIdCuestionario()).isEmpty()) {
+            prepararCuestionarios(cuestionario.getEvaluacion().getPuesto(), List.of(cuestionario));
         }
-        throw new IllegalStateException("Estado de cuestionario desconocido.");
+        cuestionario.setFechaHoraInicio(LocalDateTime.now());
+        cuestionario.setEstado(EstadoCuestionario.EN_PROCESO);
+        if (cuestionario.getTiempoMaximo() == null) {
+            cuestionario.setTiempoMaximo(obtenerLimite("MINUTOS_MAXIMO_CUESTIONARIO"));
+        }
+        if (cuestionario.getMaximoAccesos() == null) {
+            cuestionario.setMaximoAccesos(obtenerLimite("MAXIMO_ACCESOS_CUESTIONARIO"));
+        }
+        registrarAcceso(cuestionario);
+        return primerBloquePendiente(cuestionario);
+    }
+
+    /** Lo usa EnProcesoState: nuevo ingreso, sigue por el primer bloque pendiente. */
+    public int retomar(Cuestionario cuestionario) {
+        int nroBloque = primerBloquePendiente(cuestionario);
+        registrarAcceso(cuestionario);
+        return nroBloque;
     }
 
     private int primerBloquePendiente(

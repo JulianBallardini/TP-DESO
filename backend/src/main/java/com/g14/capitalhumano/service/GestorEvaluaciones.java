@@ -45,6 +45,12 @@ import com.g14.capitalhumano.entity.Usuario;
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Gestor del CU25 "Evaluar candidatos".
+ *
+ * Patrón Facade: EvaluacionController lo usa como único punto de entrada y no conoce
+ * los DAO, el GestorCuestionario ni la transacción que intervienen por detrás.
+ */
 @Service
 @RequiredArgsConstructor
 public class GestorEvaluaciones {
