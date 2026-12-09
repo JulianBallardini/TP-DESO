@@ -56,7 +56,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 - [ ] **CU 09 (Dar de alta puesto):** implementar `GestorPuestos.altaPuesto`, endpoint REST y pantalla en Next.js.
 - [ ] **CU 17 (Dar de alta factor):** implementar servicio/gestor y endpoint `POST` en backend.
 - [ ] **CU 24 y CU 29 en Frontend (Next.js):** construir las pantallas de gestión y alta de opciones de respuesta conectadas a `/api/opciones-respuesta`.
-- [ ] **Cuatro patrones de diseño:** 2 de 4 hechos (Facade y Builder). Faltan Adapter y State. Ver [Patrones de diseño](#patrones-de-diseño).
+- [ ] **Cuatro patrones de diseño:** 3 de 4 hechos (Facade, Builder y State). Falta Adapter. Ver [Patrones de diseño](#patrones-de-diseño).
 - [x] **Script de creación de tablas (DDL):** [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql), basado en el DER corregido. Hibernate valida que las entidades coincidan (`ddl-auto=validate`).
 - [ ] **Seed:** ampliar `data.sql` con datos suficientes para probar todos los CUs de DESO.
 - [ ] **Cobertura de tests unitarios (≥ 80% en al menos 3 archivos de `service/`):** configurar reporte de cobertura (por ejemplo, plugin JaCoCo en `backend/pom.xml`), verificar el mínimo en 3 servicios con JUnit 5 + Mockito y agregar tests unitarios para los nuevos casos de uso.
@@ -72,7 +72,7 @@ Además del patrón **DAO** (requisito 5: interfaces en `dao/`, implementaciones
 | Facade | Estructural | `GestorEvaluaciones` | ✅ |
 | Builder | Creacional | `Cuestionario.Builder` | ✅ |
 | Adapter | Estructural | `CandidatoCSVAdapter` (CU06) | Pendiente |
-| State | Comportamiento | Estados del cuestionario | Pendiente |
+| State | Comportamiento | `EstadoCuestionarioState` y una clase por estado | ✅ |
 
 ### Facade — `GestorEvaluaciones`
 
@@ -85,6 +85,12 @@ Además del patrón **DAO** (requisito 5: interfaces en `dao/`, implementaciones
 - **Problema:** `Cuestionario` tiene muchos atributos y al crearlo (CU25) solo se cargan algunos.
 - **Solución:** [`Cuestionario`](backend/src/main/java/com/g14/capitalhumano/entity/Cuestionario.java) tiene una clase anidada `Builder` que carga los datos paso a paso: `Cuestionario.builder().clave(...).estado(...).candidato(...).build()`.
 - **Cliente:** `GestorEvaluaciones.crearCuestionario`.
+
+### State — `EstadoCuestionarioState`
+
+- **Problema:** al iniciar un cuestionario (CU26) lo que pasa depende de su estado, y eso estaba en un `switch` dentro de `GestorCuestionario`.
+- **Solución:** en [`service/estado/`](backend/src/main/java/com/g14/capitalhumano/service/estado/) hay una interfaz `EstadoCuestionarioState` y una clase por estado (`ActivoState`, `EnProcesoState`, `CompletoState`, `IncompletoState`, `SinContestarState`). `GestorCuestionario.iniciarCuestionario` elige la clase según el estado guardado y le delega.
+- **Contexto:** `GestorCuestionario`.
 
 ## Stack tecnológico
 
