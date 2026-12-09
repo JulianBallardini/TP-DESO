@@ -59,7 +59,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 - [ ] **Cuatro patrones de diseño:** 3 de 4 hechos (Facade, Builder y State). Falta Adapter. Ver [Patrones de diseño](#patrones-de-diseño).
 - [x] **Script de creación de tablas (DDL):** [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql), basado en el DER corregido. Hibernate valida que las entidades coincidan (`ddl-auto=validate`).
 - [ ] **Seed:** ampliar `data.sql` con datos suficientes para probar todos los CUs de DESO.
-- [ ] **Cobertura de tests unitarios (≥ 80% en al menos 3 archivos de `service/`):** configurar reporte de cobertura (por ejemplo, plugin JaCoCo en `backend/pom.xml`), verificar el mínimo en 3 servicios con JUnit 5 + Mockito y agregar tests unitarios para los nuevos casos de uso.
+- [x] **Cobertura de tests unitarios (≥ 80% en al menos 3 archivos de `service/`):** JaCoCo configurado en `backend/pom.xml`; 8 gestores superan el 80% (ver [Cobertura de tests](#cobertura-de-tests)). Falta agregar tests para los nuevos casos de uso (CU06, CU09).
 - [ ] **Endpoints y documentación final:** completar la sección de endpoints de ejemplo al incorporar CU 06, CU 09, CU 13 y CU 17.
 - [ ] *(Opcional)* **CU 33 (Generar pregunta con IA)**, Javadoc en clases/métodos y revisión de prácticas valoradas (principios SOLID, `Optional`/Generics/interfaces funcionales/`java.time`, Gitflow o Feature Branch con Conventional Commits).
 
@@ -272,6 +272,23 @@ Con la base de datos PostgreSQL levantada, ejecutar desde `backend/`:
   ```
 
 Maven guarda los reportes por clase en `backend/target/surefire-reports`. El detalle de los casos por capa se encuentra en [`docs/pruebas-backend-por-capa.md`](docs/pruebas-backend-por-capa.md).
+
+### Cobertura de tests
+
+Al correr `./mvnw test` se genera el reporte de JaCoCo en `backend/target/site/jacoco/index.html`.
+
+Cobertura de líneas solo con tests unitarios (Mockito), sin base de datos:
+
+| Gestor | Cobertura |
+| --- | --- |
+| `GestorFactores` | 100% |
+| `GestorPuestos` | 100% |
+| `GestorCompetencias` | 97% |
+| `GestorAutenticacionImpl` | 94% |
+| `GestorEvaluaciones` | 93% |
+| `GestorOpcionesRespuesta` | 92% |
+| `GestorPreguntas` | 92% |
+| `GestorReportes` | 89% |
 
 ## Endpoints REST por Caso de Uso
 
