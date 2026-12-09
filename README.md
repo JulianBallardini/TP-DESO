@@ -56,12 +56,35 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 - [ ] **CU 09 (Dar de alta puesto):** implementar `GestorPuestos.altaPuesto`, endpoint REST y pantalla en Next.js.
 - [ ] **CU 17 (Dar de alta factor):** implementar servicio/gestor y endpoint `POST` en backend.
 - [ ] **CU 24 y CU 29 en Frontend (Next.js):** construir las pantallas de gestión y alta de opciones de respuesta conectadas a `/api/opciones-respuesta`.
-- [ ] **Cuatro patrones de diseño:** seleccionar, implementar y documentar explícitamente 4 patrones de diseño adicionales (además de DAO).
+- [ ] **Cuatro patrones de diseño:** 2 de 4 hechos (Facade y Builder). Faltan Adapter y State. Ver [Patrones de diseño](#patrones-de-diseño).
 - [x] **Script de creación de tablas (DDL):** [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql), basado en el DER corregido. Hibernate valida que las entidades coincidan (`ddl-auto=validate`).
 - [ ] **Seed:** ampliar `data.sql` con datos suficientes para probar todos los CUs de DESO.
 - [ ] **Cobertura de tests unitarios (≥ 80% en al menos 3 archivos de `service/`):** configurar reporte de cobertura (por ejemplo, plugin JaCoCo en `backend/pom.xml`), verificar el mínimo en 3 servicios con JUnit 5 + Mockito y agregar tests unitarios para los nuevos casos de uso.
 - [ ] **Endpoints y documentación final:** completar la sección de endpoints de ejemplo al incorporar CU 06, CU 09, CU 13 y CU 17.
 - [ ] *(Opcional)* **CU 33 (Generar pregunta con IA)**, Javadoc en clases/métodos y revisión de prácticas valoradas (principios SOLID, `Optional`/Generics/interfaces funcionales/`java.time`, Gitflow o Feature Branch con Conventional Commits).
+
+## Patrones de diseño
+
+Además del patrón **DAO** (requisito 5: interfaces en `dao/`, implementaciones en `repository/`), el sistema aplica los siguientes patrones:
+
+| Patrón | Tipo | Dónde | Estado |
+| --- | --- | --- | --- |
+| Facade | Estructural | `GestorEvaluaciones` | ✅ |
+| Builder | Creacional | `Cuestionario.Builder` | ✅ |
+| Adapter | Estructural | `CandidatoCSVAdapter` (CU06) | Pendiente |
+| State | Comportamiento | Estados del cuestionario | Pendiente |
+
+### Facade — `GestorEvaluaciones`
+
+- **Problema:** confirmar una evaluación (CU25) implica obtener el consultor, validar la vista previa, crear la evaluación, crear un cuestionario por candidato, sortear las preguntas y guardar todo en una transacción. Si el controller hiciera todo eso, quedaría acoplado a siete DAO y a otro gestor.
+- **Solución:** [`GestorEvaluaciones`](backend/src/main/java/com/g14/capitalhumano/service/GestorEvaluaciones.java) ofrece una interfaz simple (`prepararEvaluacion`, `confirmarEvaluacion`, etc.) y esconde el subsistema: `ICandidatoDAO`, `IPuestoDAO`, `IEvaluacionDAO`, `ICuestionarioDAO`, `IUsuarioDAO`, `IFactorDAO`, `IPreguntaDAO` y `GestorCuestionario`.
+- **Cliente:** [`EvaluacionController`](backend/src/main/java/com/g14/capitalhumano/controller/EvaluacionController.java), que solo conoce a la fachada y resuelve cada endpoint con una sola llamada.
+
+### Builder — `Cuestionario.Builder`
+
+- **Problema:** `Cuestionario` tiene muchos atributos y al crearlo (CU25) solo se cargan algunos.
+- **Solución:** [`Cuestionario`](backend/src/main/java/com/g14/capitalhumano/entity/Cuestionario.java) tiene una clase anidada `Builder` que carga los datos paso a paso: `Cuestionario.builder().clave(...).estado(...).candidato(...).build()`.
+- **Cliente:** `GestorEvaluaciones.crearCuestionario`.
 
 ## Stack tecnológico
 
