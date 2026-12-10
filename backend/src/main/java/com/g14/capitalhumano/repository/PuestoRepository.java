@@ -46,6 +46,32 @@ public class PuestoRepository implements IPuestoDAO {
     }
 
     @Override
+    public boolean existePorCodigo(String codigo) {
+        if (codigo == null || codigo.isBlank()) {
+            return false;
+        }
+        return !entityManager.createQuery(
+            "SELECT p.puestoId FROM Puesto p WHERE UPPER(TRIM(p.codigo)) = UPPER(:codigo)",
+            Integer.class)
+            .setParameter("codigo", codigo.strip())
+            .setMaxResults(1)
+            .getResultList().isEmpty();
+    }
+
+    @Override
+    public boolean existePorNombre(String nombre) {
+        if (nombre == null || nombre.isBlank()) {
+            return false;
+        }
+        return !entityManager.createQuery(
+            "SELECT p.puestoId FROM Puesto p WHERE UPPER(TRIM(p.nombre)) = UPPER(:nombre)",
+            Integer.class)
+            .setParameter("nombre", nombre.strip())
+            .setMaxResults(1)
+            .getResultList().isEmpty();
+    }
+
+    @Override
     public void guardar(Puesto puesto) {
         
 	entityManager.persist(puesto);
