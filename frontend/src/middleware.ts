@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 const COOKIE_ROL = "ch_rol";
 
 const RUTAS_CONSULTOR = new Set([
+  "/consultores/competencias",
+  "/consultores/competencias/nueva",
   "/consultores/preguntas",
   "/consultores/preguntas/nueva",
   "/consultores/evaluar-candidatos",

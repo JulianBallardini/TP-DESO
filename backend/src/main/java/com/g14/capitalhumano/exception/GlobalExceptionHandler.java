@@ -68,6 +68,33 @@ public class GlobalExceptionHandler {
 			    .status(HttpStatus.CONFLICT)
 			    .body(body);
 	    }
+	        @ExceptionHandler(CompetenciaDuplicadaException.class)
+		    public ResponseEntity<Map<String, Object>> manejarCompetenciaDuplicada(
+				                CompetenciaDuplicadaException ex) {
+
+			            Map<String, Object> body = new LinkedHashMap<>();
+
+				            body.put("status", HttpStatus.CONFLICT.value());
+					            body.put("error", HttpStatus.CONFLICT.getReasonPhrase());
+						            body.put("mensaje", ex.getMessage());
+							            body.put("campo", ex.getCampo());
+
+								            return ResponseEntity
+										                    .status(HttpStatus.CONFLICT)
+												                    .body(body);
+									        }
+
+	        @ExceptionHandler(ServicioIAException.class)
+		    public ResponseEntity<Map<String, Object>> manejarServicioIA(ServicioIAException ex) {
+			        log.warn("Error al comunicarse con el servicio de IA: {}", ex.getMessage());
+			        Map<String, Object> body = new LinkedHashMap<>();
+			        body.put("status", HttpStatus.SERVICE_UNAVAILABLE.value());
+			        body.put("error", HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase());
+			        body.put("mensaje", ex.getMessage() != null ? ex.getMessage() : ServicioIAException.MENSAJE_DEFECTO);
+			        return ResponseEntity
+					                .status(HttpStatus.SERVICE_UNAVAILABLE)
+					                .body(body);
+		    }
 
 		    @ExceptionHandler(MethodArgumentNotValidException.class)
 		        public ResponseEntity<Map<String, Object>> manejarValidacion(

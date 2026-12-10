@@ -40,6 +40,27 @@ const MODULOS_CONSULTOR: ModuloPrincipal[] = [
     ),
   },
   {
+    titulo: "Gestionar Competencias",
+    subtitulo: "Catálogo de competencias evaluables",
+    descripcion:
+      "Consulte las competencias existentes por nombre y dé de alta nuevas competencias con código, nombre y descripción.",
+    href: "/consultores/competencias",
+    colorIcono: "border border-emerald-200 bg-emerald-100 text-emerald-800",
+    accionesRapidas: [
+      { label: "Consultar competencias", href: "/consultores/competencias" },
+      { label: "+ Nueva competencia", href: "/consultores/competencias/nueva" },
+    ],
+    icono: (
+      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+        />
+      </svg>
+    ),
+  },
+  {
     titulo: "Gestionar Preguntas",
     subtitulo: "Banco de preguntas, ponderaciones y opciones",
     descripcion:

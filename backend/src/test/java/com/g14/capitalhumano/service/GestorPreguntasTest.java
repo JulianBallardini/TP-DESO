@@ -27,6 +27,7 @@ import com.g14.capitalhumano.dao.ICompetenciaDAO;
 import com.g14.capitalhumano.dao.IFactorDAO;
 import com.g14.capitalhumano.dao.IOpcionRespuestaDAO;
 import com.g14.capitalhumano.dao.IPreguntaDAO;
+import com.g14.capitalhumano.dto.GenerarPreguntaIARequestDTO;
 import com.g14.capitalhumano.dto.OpcionPreguntaDTO;
 import com.g14.capitalhumano.dto.PreguntaDTO;
 import com.g14.capitalhumano.entity.Competencia;
@@ -36,6 +37,9 @@ import com.g14.capitalhumano.entity.OpcionPregunta;
 import com.g14.capitalhumano.entity.OpcionRespuesta;
 import com.g14.capitalhumano.entity.Pregunta;
 import com.g14.capitalhumano.exception.PreguntaDuplicadaException;
+import com.g14.capitalhumano.exception.ServicioIAException;
+import com.g14.capitalhumano.service.ia.ClienteIA;
+import com.g14.capitalhumano.service.ia.ContextoGeneracionIA;
 
 @ExtendWith(MockitoExtension.class)
 class GestorPreguntasTest {
@@ -45,6 +49,7 @@ class GestorPreguntasTest {
     @Mock private ICompetenciaDAO competencias;
     @Mock private IOpcionRespuestaDAO escalas;
     @Mock private AuditoriaBajas auditoria;
+    @Mock private ClienteIA clienteIA;
     @InjectMocks private GestorPreguntas gestor;
 
     private Competencia competencia;
@@ -267,6 +272,99 @@ class GestorPreguntasTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("No existe la pregunta");
         verify(preguntas, never()).eliminarLogico(8);
         verifyNoInteractions(auditoria);
+    }
+
+    @Test
+    void cu033_generarPreguntaConIANormalizaMayusculasYPonderacionesQueSumanDiez() {
+        when(competencias.findByCodigo("C1")).thenReturn(Optional.of(competencia));
+        when(factores.findByCodigo("F1")).thenReturn(Optional.of(factor));
+        when(escalas.buscarOpciones(null)).thenReturn(List.of(escala));
+        when(preguntas.buscarActivasPorFactor("F1")).thenReturn(List.of(preguntaExistente()));
+        when(clienteIA.generarPregunta(any(ContextoGeneracionIA.class))).thenReturn(
+                PreguntaDTO.builder()
+                        .nombre("  escucha activa  ")
+                        .textoPregunta("  ¿mantiene contacto visual durante la reunión? ")
+                        .descripcion("  evalúa atención al interlocutor ")
+                        .idOpcionRespuesta(7)
+                        .opcionesPregunta(List.of(peso(1, 2.0), peso(2, 3.0)))
+                        .build()
+        );
+
+        GenerarPreguntaIARequestDTO req = GenerarPreguntaIARequestDTO.builder()
+                .codigoCompetencia("C1")
+                .codigoFactor("F1")
+                .build();
+
+        PreguntaDTO resultado = gestor.generarPreguntaConIA(req);
+
+        assertThat(resultado.getCodigoCompetencia()).isEqualTo("C1");
+        assertThat(resultado.getCodigoFactor()).isEqualTo("F1");
+        assertThat(resultado.getNombre()).isEqualTo("ESCUCHA ACTIVA");
+        assertThat(resultado.getTextoPregunta()).isEqualTo("¿MANTIENE CONTACTO VISUAL DURANTE LA REUNIÓN?");
+        assertThat(resultado.getDescripcion()).isEqualTo("EVALÚA ATENCIÓN AL INTERLOCUTOR");
+        assertThat(resultado.getIdOpcionRespuesta()).isEqualTo(7);
+        assertThat(resultado.getOpcionesPregunta())
+                .extracting(OpcionPreguntaDTO::getPonderacion)
+                .containsExactly(4.0, 6.0);
+    }
+
+    @Test
+    void cu033_siIAEligeEscalaInexistenteOPesosIncompletosUsaRespaldoValido() {
+        when(competencias.findByCodigo("C1")).thenReturn(Optional.of(competencia));
+        when(factores.findByCodigo("F1")).thenReturn(Optional.of(factor));
+        when(escalas.buscarOpciones(null)).thenReturn(List.of(escala));
+        when(preguntas.buscarActivasPorFactor("F1")).thenReturn(List.of());
+        when(clienteIA.generarPregunta(any(ContextoGeneracionIA.class))).thenReturn(
+                PreguntaDTO.builder()
+                        .nombre("NOMBRE")
+                        .textoPregunta("TEXTO")
+                        .idOpcionRespuesta(999)
+                        .opcionesPregunta(List.of(peso(1, 5.0)))
+                        .build()
+        );
+
+        PreguntaDTO resultado = gestor.generarPreguntaConIA(
+                GenerarPreguntaIARequestDTO.builder().codigoCompetencia("C1").codigoFactor("F1").build()
+        );
+
+        assertThat(resultado.getIdOpcionRespuesta()).isEqualTo(7);
+        double suma = resultado.getOpcionesPregunta().stream()
+                .mapToDouble(OpcionPreguntaDTO::getPonderacion)
+                .sum();
+        assertThat(suma).isEqualTo(10.0);
+    }
+
+    @Test
+    void cu033_rechazaFactorQueNoPerteneceALaCompetencia() {
+        Competencia otra = new Competencia();
+        otra.setCodigo("C2");
+        Factor factorAjeno = new Factor();
+        factorAjeno.setCodigo("F2");
+        factorAjeno.setCompetencia(otra);
+
+        when(competencias.findByCodigo("C1")).thenReturn(Optional.of(competencia));
+        when(factores.findByCodigo("F2")).thenReturn(Optional.of(factorAjeno));
+
+        assertThatThrownBy(() -> gestor.generarPreguntaConIA(
+                GenerarPreguntaIARequestDTO.builder().codigoCompetencia("C1").codigoFactor("F2").build()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("no pertenece a la competencia");
+        verifyNoInteractions(clienteIA);
+    }
+
+    @Test
+    void cu033_propagaServicioIAExceptionCuandoFallaProveedor() {
+        when(competencias.findByCodigo("C1")).thenReturn(Optional.of(competencia));
+        when(factores.findByCodigo("F1")).thenReturn(Optional.of(factor));
+        when(escalas.buscarOpciones(null)).thenReturn(List.of(escala));
+        when(preguntas.buscarActivasPorFactor("F1")).thenReturn(List.of());
+        when(clienteIA.generarPregunta(any(ContextoGeneracionIA.class)))
+                .thenThrow(new ServicioIAException());
+
+        assertThatThrownBy(() -> gestor.generarPreguntaConIA(
+                GenerarPreguntaIARequestDTO.builder().codigoCompetencia("C1").codigoFactor("F1").build()))
+                .isInstanceOf(ServicioIAException.class)
+                .hasMessage(ServicioIAException.MENSAJE_DEFECTO);
     }
 
     private void prepararReferenciasDeAlta() {

@@ -83,6 +83,21 @@ entity Cuestionario <<entity>> {
   - tiempoMaximo : Integer
 }
 
+class "Cuestionario.Builder" as CuestionarioBuilder <<entity>> {
+  + idCuestionario(id: Integer) : Builder
+  + clave(clave: String) : Builder
+  + estado(estado: EstadoCuestionario) : Builder
+  + fechaHoraInicio(fecha: LocalDateTime) : Builder
+  + fechaHoraFin(fecha: LocalDateTime) : Builder
+  + fechaHoraUltimoIngreso(fecha: LocalDateTime) : Builder
+  + cantidadAccesos(cantidad: Integer) : Builder
+  + maximoAccesos(maximo: Integer) : Builder
+  + tiempoMaximo(tiempo: Integer) : Builder
+  + candidato(candidato: Candidato) : Builder
+  + evaluacion(evaluacion: Evaluacion) : Builder
+  + build() : Cuestionario
+}
+
 entity Puesto <<entity>> {
   - puestoId : Integer
   - codigo : String
@@ -534,8 +549,15 @@ class GestorEvaluaciones <<service>> {
   + exportarClavesExcel(idEvaluacion: int, carpeta: String) : void
 }
 
+note top of GestorEvaluaciones
+  Patron Facade: EvaluacionController lo usa como unico punto de entrada
+  y no conoce los DAO ni a GestorCuestionario.
+end note
+
 class GestorCuestionario <<service>> {
   + iniciarCuestionario(cuestionarioId: int) : int
+  + comenzar(cuestionario: Cuestionario) : int
+  + retomar(cuestionario: Cuestionario) : int
   + recuperarBloque(cuestionarioId: int, nroBloque: int) : List<PreguntaExamenDTO>
   + guardarBloque(cuestionarioId: int, respuestas: List<RespuestaCandidatoDTO>) : void
   + calcularPuntaje(cuestionarioId: int) : void
@@ -549,7 +571,33 @@ class GestorCuestionario <<service>> {
 note right of GestorCuestionario
   Cada cuestionario sortea dos preguntas por factor evaluable.
   Los cuestionarios del puesto comparten el conjunto elegible.
+  Patron State: iniciarCuestionario delega en EstadoCuestionarioState.
 end note
+
+interface EstadoCuestionarioState <<service>> {
+  + iniciar(gestor: GestorCuestionario, cuestionario: Cuestionario) : int
+  + {static} de(estado: EstadoCuestionario) : EstadoCuestionarioState
+}
+
+class ActivoState <<service>> {
+  + iniciar(gestor: GestorCuestionario, cuestionario: Cuestionario) : int
+}
+
+class EnProcesoState <<service>> {
+  + iniciar(gestor: GestorCuestionario, cuestionario: Cuestionario) : int
+}
+
+class CompletoState <<service>> {
+  + iniciar(gestor: GestorCuestionario, cuestionario: Cuestionario) : int
+}
+
+class IncompletoState <<service>> {
+  + iniciar(gestor: GestorCuestionario, cuestionario: Cuestionario) : int
+}
+
+class SinContestarState <<service>> {
+  + iniciar(gestor: GestorCuestionario, cuestionario: Cuestionario) : int
+}
 
 class GestorReportes <<service>> {
   + listarEvaluaciones(idPuesto: int) : List<EvaluacionDTO>
@@ -858,6 +906,7 @@ GestorEvaluaciones ..> IUsuarioDAO : <<usa>>
 GestorEvaluaciones ..> IFactorDAO : <<usa>>
 GestorEvaluaciones ..> IPreguntaDAO : <<usa>>
 GestorEvaluaciones ..> GestorCuestionario : prepara cuestionarios
+GestorEvaluaciones ..> CuestionarioBuilder : <<crea con>>
 GestorEvaluaciones +-- VistaPrevia
 GestorEvaluaciones +-- CandidatoConClave
 GestorEvaluaciones ..> CandidatoGestionDTO : <<arma/procesa>>
@@ -872,6 +921,13 @@ GestorCuestionario ..> IResultadoCompetenciaDAO : <<usa>>
 GestorCuestionario ..> PreguntaExamenDTO : <<arma/devuelve>>
 GestorCuestionario ..> RespuestaCandidatoDTO : <<recibe/procesa>>
 GestorCuestionario ..> Cuestionario : <<manipula>>
+GestorCuestionario ..> EstadoCuestionarioState : <<delega>>
+EstadoCuestionarioState <|.. ActivoState
+EstadoCuestionarioState <|.. EnProcesoState
+EstadoCuestionarioState <|.. CompletoState
+EstadoCuestionarioState <|.. IncompletoState
+EstadoCuestionarioState <|.. SinContestarState
+EstadoCuestionarioState ..> EstadoCuestionario : <<usa>>
 
 GestorReportes ..> ICuestionarioDAO : <<usa>>
 GestorReportes ..> IPuestoDAO : <<usa>>
@@ -958,6 +1014,7 @@ ReporteController ..> GestorPuestos : <<usa>>
 ' USO DE ENUMERACIONES
 ' ============================================================
 Cuestionario ..> EstadoCuestionario : <<usa>>
+Cuestionario +-- CuestionarioBuilder
 Candidato ..> TipoDocumento : <<usa>>
 Candidato ..> Genero : <<usa>>
 
