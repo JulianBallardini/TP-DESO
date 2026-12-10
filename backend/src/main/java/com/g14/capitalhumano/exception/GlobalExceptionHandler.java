@@ -53,6 +53,21 @@ public class GlobalExceptionHandler {
 												                    .body(body);
 									        }
 
+	    @ExceptionHandler(PuestoDuplicadoException.class)
+	    public ResponseEntity<Map<String, Object>> manejarPuestoDuplicado(
+			    PuestoDuplicadoException ex) {
+
+		    Map<String, Object> body = new LinkedHashMap<>();
+
+		    body.put("status", HttpStatus.CONFLICT.value());
+		    body.put("error", HttpStatus.CONFLICT.getReasonPhrase());
+		    body.put("mensaje", ex.getMessage());
+		    body.put("campo", ex.getCampo());
+
+		    return ResponseEntity
+			    .status(HttpStatus.CONFLICT)
+			    .body(body);
+	    }
 	        @ExceptionHandler(CompetenciaDuplicadaException.class)
 		    public ResponseEntity<Map<String, Object>> manejarCompetenciaDuplicada(
 				                CompetenciaDuplicadaException ex) {
