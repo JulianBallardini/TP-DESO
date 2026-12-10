@@ -69,6 +69,18 @@ public class GlobalExceptionHandler {
 												                    .body(body);
 									        }
 
+	        @ExceptionHandler(ServicioIAException.class)
+		    public ResponseEntity<Map<String, Object>> manejarServicioIA(ServicioIAException ex) {
+			        log.warn("Error al comunicarse con el servicio de IA: {}", ex.getMessage());
+			        Map<String, Object> body = new LinkedHashMap<>();
+			        body.put("status", HttpStatus.SERVICE_UNAVAILABLE.value());
+			        body.put("error", HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase());
+			        body.put("mensaje", ex.getMessage() != null ? ex.getMessage() : ServicioIAException.MENSAJE_DEFECTO);
+			        return ResponseEntity
+					                .status(HttpStatus.SERVICE_UNAVAILABLE)
+					                .body(body);
+		    }
+
 		    @ExceptionHandler(MethodArgumentNotValidException.class)
 		        public ResponseEntity<Map<String, Object>> manejarValidacion(
 					            MethodArgumentNotValidException ex) {

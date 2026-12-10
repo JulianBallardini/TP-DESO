@@ -14,9 +14,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.g14.capitalhumano.dto.GenerarPreguntaIARequestDTO;
 import com.g14.capitalhumano.dto.PreguntaDTO;
 import com.g14.capitalhumano.service.GestorPreguntas;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -49,6 +51,13 @@ public class PreguntaController {
 
 		return ResponseEntity
 			.status(HttpStatus.CREATED).build();
+	}
+
+	@PostMapping("/generar-ia")
+	public ResponseEntity<PreguntaDTO> generarPreguntaConIA(
+		@Valid @RequestBody GenerarPreguntaIARequestDTO request) {
+
+		return ResponseEntity.ok(gestorPreguntas.generarPreguntaConIA(request));
 	}
 
 	@PutMapping("/{id}")

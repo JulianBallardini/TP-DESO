@@ -30,6 +30,13 @@ export interface ModificarPreguntaRequest {
     opcionesPregunta: OpcionPreguntaInput[];
 }
 
+export interface GenerarPreguntaIARequest {
+    codigoCompetencia: string;
+    codigoFactor: string;
+    descripcion?: string | null;
+    idOpcionRespuesta?: number | null;
+}
+
 export class PreguntaDuplicadaError extends Error {
     constructor(public campo: "nombre" | "texto") {
         super("La pregunta ya existe");
@@ -79,5 +86,12 @@ export async function modificarPregunta(id: number, req: ModificarPreguntaReques
 export function eliminarPregunta(id: number): Promise<void> {
     return apiFetch<void>(`/preguntas/${id}`, {
         method: "DELETE",
+    });
+}
+
+export function generarPreguntaConIA(req: GenerarPreguntaIARequest): Promise<PreguntaDTO> {
+    return apiFetch<PreguntaDTO>("/preguntas/generar-ia", {
+        method: "POST",
+        body: JSON.stringify(req),
     });
 }

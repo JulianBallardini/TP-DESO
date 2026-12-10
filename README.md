@@ -32,7 +32,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 | **CU 25** | Evaluar candidatos | ✅ (`EvaluacionController`, vista previa, confirmación, claves y exportación Excel) | ✅ (`/consultores/evaluar-candidatos`, requerido) | Completo |
 | **CU 26** | Completar cuestionario | ✅ (`CuestionarioController`, bloques, tiempo máximo y control de accesos) | ✅ (`/cuestionario`, requerido) | Completo |
 | **CU 28** | Emitir orden de mérito | ✅ (`ReporteController`, `GestorPuestos.buscarPuestos`, `GestorReportes`) | ✅ (`/consultores/orden-merito`, con impresión, requerido) | Completo |
-| **CU 33** | Generar pregunta con IA *(opcional)* | ❌ (método comentado en `GestorPreguntas`) | ❌ (opcional) | Opcional (pendiente) |
+| **CU 33** | Generar pregunta con IA *(opcional)* | ✅ (`POST /api/preguntas/generar-ia`, `GestorPreguntas.generarPreguntaConIA`, `GeminiClienteIA` / `MockClienteIA`) | ✅ (`ModalGenerarPreguntaIA` en `/consultores/preguntas/nueva`) | Completo (opcional) |
 
 > **Nota sobre CUs de soporte ya implementados en backend:** búsqueda de puestos (**CU 08**, `GET /api/reportes/puestos`) y modificación/baja de opciones de respuesta (**CU 30/31**, `PUT` y `DELETE /api/opciones-respuesta/{id}`).
 
@@ -61,7 +61,8 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 - [ ] **Seed:** ampliar `data.sql` con datos suficientes para probar todos los CUs de DESO.
 - [x] **Cobertura de tests unitarios (≥ 80% en al menos 3 archivos de `service/`):** JaCoCo configurado en `backend/pom.xml`; 8 gestores superan el 80% (ver [Cobertura de tests](#cobertura-de-tests)). Falta agregar tests para los nuevos casos de uso (CU06, CU09).
 - [ ] **Endpoints y documentación final:** completar la sección de endpoints de ejemplo al incorporar CU 06, CU 09, CU 13 y CU 17.
-- [ ] *(Opcional)* **CU 33 (Generar pregunta con IA)**, Javadoc en clases/métodos y revisión de prácticas valoradas (principios SOLID, `Optional`/Generics/interfaces funcionales/`java.time`, Gitflow o Feature Branch con Conventional Commits).
+- [x] *(Opcional)* **CU 33 (Generar pregunta con IA):** implementado con Google Gemini API (`GEMINI_API_KEY`) o modo local `app.ia.mock=true`.
+- [ ] *(Opcional)* Javadoc en clases/métodos y revisión de prácticas valoradas (principios SOLID, `Optional`/Generics/interfaces funcionales/`java.time`, Gitflow o Feature Branch con Conventional Commits).
 
 ## Patrones de diseño
 
@@ -165,6 +166,12 @@ docker compose up -d postgres
 > **Nota:** Con la configuración actual (`spring.docker.compose.enabled=true`, `spring.jpa.hibernate.ddl-auto=validate` y `spring.sql.init.mode=always`), al iniciar el backend se levanta automáticamente el contenedor `postgres` (con Docker en ejecución), se recrean las tablas con `schema.sql`, se cargan los datos de `data.sql` y Hibernate valida que las entidades coincidan con las tablas.
 
 ### 2. Backend (Spring Boot)
+
+*(Opcional — para habilitar **CU 33: Generar pregunta con IA** con Google Gemini)* definir la variable de entorno `GEMINI_API_KEY` antes de iniciar el backend (o iniciar con `--app.ia.mock=true` para usar el generador local sin conexión):
+
+```bash
+export GEMINI_API_KEY="tu_api_key_de_ai_studio"
+```
 
 En Linux / macOS:
 
@@ -309,6 +316,7 @@ Base URL local: `http://localhost:8080` (documentación interactiva en `/swagger
 - `POST /api/preguntas` — Dar de alta una pregunta (**CU 21**).
 - `PUT /api/preguntas/{id}` — Modificar una pregunta (**CU 22**).
 - `DELETE /api/preguntas/{id}` — Baja lógica de una pregunta con auditoría (**CU 23**).
+- `POST /api/preguntas/generar-ia` — Generar borrador editable de pregunta con IA (**CU 33**). Ejemplo de body: `{"codigoCompetencia":"COMP001","codigoFactor":"FAC001"}`.
 
 ### CU 24, CU 29 (y soporte CU 30–31) — Opciones de respuesta
 - `GET /api/opciones-respuesta?nombre=` — Buscar escalas/opciones de respuesta (**CU 24**).
@@ -341,4 +349,3 @@ Base URL local: `http://localhost:8080` (documentación interactiva en `/swagger
 - **CU 06:** Importar candidatos.
 - **CU 09:** Dar de alta puesto.
 - **CU 17:** Dar de alta factor.
-- **CU 33 *(opcional)*:** Generar pregunta con IA.
