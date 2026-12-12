@@ -19,7 +19,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 | CU | Caso de uso | Backend | Frontend | Estado / Notas |
 | --- | --- | --- | --- | --- |
 | **CU 01** | Autenticar usuario | ✅ (`AuthController`, `GestorAutenticacionImpl`, JWT + LDAP simulado) | ✅ (`/login`, requerido) | Completo |
-| **CU 06** | Importar candidatos | ❌ | ❌ (requerido) | Pendiente (Back + Front) |
+| **CU 06** | Importar candidatos | ✅ (`CandidatoController`, `GestorCandidatos`, `CandidatoCSVAdapter`) | ❌ (requerido) | Backend completo; falta la pantalla en Next.js |
 | **CU 09** | Dar de alta puesto | ❌ (`GestorPuestos.altaPuesto` lanza `UnsupportedOperationException`, sin `POST`) | ❌ (requerido) | Pendiente (Back + Front) |
 | **CU 13** | Dar de alta competencia | ❌ (solo consulta `GET /api/competencias`) | ➖ (no exigido en mínimo Front) | Pendiente (Back; Front opcional) |
 | **CU 17** | Dar de alta factor | ❌ (solo consulta `GET /api/factores` y `GET /api/competencias/{codigo}/factores`) | ➖ (no exigido en mínimo Front) | Pendiente (Back; Front opcional) |
@@ -45,13 +45,14 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 - [x] Autenticación con JWT stateless para consultores y candidatos (CU 01).
 - [x] Flujo completo (Back + Front) de CU 01, CU 20, CU 21, CU 22, CU 23, CU 25, CU 26 y CU 28.
 - [x] Backend completo de opciones de respuesta (CU 24, CU 29 y soporte de CU 30/31).
+- [x] Backend de CU 06: importación de candidatos desde CSV (patrón Adapter, todo o nada, con estadística de creados/actualizados/eliminados).
 - [x] Documentación OpenAPI / Swagger UI en el backend.
 - [x] Suite de pruebas unitarias, HTTP, de repositorios e integración (18 clases de prueba en `backend/src/test/`).
 - [x] Diagramas de clases, secuencia y DER en [`docs/`](docs/README.md).
 
 ### Pendiente para completar DESO
 
-- [ ] **CU 06 (Importar candidatos):** implementar backend (servicio, DAO/validación, endpoint) y pantalla en Next.js.
+- [ ] **CU 06 (Importar candidatos) — Frontend:** pantalla en Next.js que consuma `POST /api/candidatos/importar` (el backend ya está implementado).
 - [ ] **CU 09 (Dar de alta puesto):** implementar `GestorPuestos.altaPuesto`, endpoint REST y pantalla en Next.js.
 - [ ] **CU 13 (Dar de alta competencia):** implementar servicio/gestor y endpoint `POST` en backend.
 - [ ] **CU 17 (Dar de alta factor):** implementar servicio/gestor y endpoint `POST` en backend.
@@ -184,8 +185,9 @@ Con la base de datos PostgreSQL levantada, ejecutar desde `backend/`:
 - **Windows (PowerShell / CMD):**
   ```cmd
   .\mvnw.cmd test
-  ```
-
+  ``` 
+  Las pruebas del CU 06 que no usan base de datos se pueden correr solas, sin Docker:
+    .\mvnw.cmd '-Dtest=CandidatoCSVAdapterTest,GestorCandidatosTest' test
 Maven guarda los reportes por clase en `backend/target/surefire-reports`. El detalle de los casos por capa se encuentra en [`docs/pruebas-backend-por-capa.md`](docs/pruebas-backend-por-capa.md).
 
 ## Endpoints REST por Caso de Uso
@@ -197,6 +199,23 @@ Base URL local: `http://localhost:8080` (documentación interactiva en `/swagger
 - `POST /api/auth/candidato` — Login de candidato por documento y clave (devuelve JWT).
 - `POST /api/auth/logout` — Cierre de sesión.
 - `GET /api/auth/me` — Datos del usuario autenticado.
+
+### CU 06 — Importar candidatos
+- `POST /api/candidatos/importar` — Importa candidatos desde un CSV (**CU 06**). Requiere token de consultor. Cuerpo `multipart/form-data` con el campo `archivo` (extensión `.csv`, hasta 5 MB).
+**Formato del CSV:** separador `;`, primera fila con los nombres de las columnas: `Nro candidato`, `Apellido`, `Nombre`, `Nro documento`, `Tipo documento` (DNI, LE, LC, PP), `Fecha de nacimiento` (aaaa-mm-dd), `Género` (H/M), `Nacionalidad`, `Email`, `Escolaridad`, `Eliminado` (True/False). Ejemplo: [`docs/ejemplos/candidatos-ejemplo.csv`](docs/ejemplos/candidatos-ejemplo.csv).
+**Reglas** (la clave de cada fila es `Nro candidato`):
+| Situación de la fila | Resultado |
+| --- | --- |
+| No existe en la base y `Eliminado=False` | Se crea |
+| Existe y `Eliminado=False` | Se actualizan sus datos (si estaba dado de baja, se reactiva) |
+| Existe y `Eliminado=True` | Baja lógica |
+| No existe y `Eliminado=True`, o ya estaba dado de baja | Se ignora (no se cuenta) |
+La operación es **todo o nada**: si el archivo tiene algún error, o un documento ya pertenece a otro candidato vigente, no se modifica nada y se informan todos los problemas juntos.
+**Ejemplo (PowerShell):**
+    $r = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/consultor -ContentType 'application/json' -Body '{"usuario":"ADMIN","contrasena":"admin123"}'
+    curl.exe -X POST http://localhost:8080/api/candidatos/importar -H "Authorization: Bearer $($r.token)" -F "archivo=@docs/ejemplos/candidatos-ejemplo.csv"
+**Respuesta 200:** `{"cantidadCreados":3,"cantidadActualizados":2,"cantidadEliminados":1}`
+**Respuesta 400** (archivo inválido): `{"status":400,"error":"Bad Request","mensaje":"El archivo CSV no es válido. Corrija los errores indicados y vuelva a importar.","errores":["Línea 2, columna Tipo documento: 'XX' no es válido; valores permitidos: DNI, LE, LC, PP."]}`. **413** si el archivo supera el tamaño máximo.
 
 ### CU 20–23 — Preguntas y catálogos de soporte
 - `GET /api/preguntas?competencia=&factor=&nombre=` — Buscar preguntas con filtros combinados (**CU 20**).

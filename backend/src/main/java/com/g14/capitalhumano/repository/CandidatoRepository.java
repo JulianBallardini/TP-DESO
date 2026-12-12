@@ -117,19 +117,52 @@ public class CandidatoRepository implements ICandidatoDAO {
 		return Optional.ofNullable(candidato);
 	}
 
+	/**
+	 * Persiste un candidato nuevo (CU006 - Importar candidatos).
+	 * <p>
+	 * El numero de candidato no se autogenera: lo asigna quien invoca,
+	 * porque es la clave unica que viene en el archivo CSV. Si ya existe un
+	 * candidato con ese numero, la base rechaza el alta al confirmar la
+	 * transaccion; por eso quien llama debe consultar antes con
+	 * {@link #findById(Integer)}.
+	 *
+	 * @param candidato candidato nuevo, con su numero ya asignado
+	 */
 	@Override
 	public void guardar(Candidato candidato) {
-		throw new UnsupportedOperationException();
+		entityManager.persist(candidato);
 	}
 
+	/**
+	 * Actualiza los datos de un candidato existente (CU006 - Importar
+	 * candidatos). Tambien sirve para reactivar a un candidato dado de baja,
+	 * enviandolo con {@code eliminado = false}.
+	 * <p>
+	 * Usa {@code merge}: si el numero de candidato no existe, lo inserta en
+	 * lugar de fallar. Por eso quien llama debe verificar antes que exista.
+	 *
+	 * @param candidato candidato con los datos nuevos
+	 */
 	@Override
 	public void actualizar(Candidato candidato) {
-		throw new UnsupportedOperationException();
+		entityManager.merge(candidato);
 	}
 
+	/**
+	 * Da de baja logica a un candidato: lo marca como eliminado sin borrar
+	 * la fila, para conservar sus cuestionarios y resultados. Si el numero no
+	 * existe, no hace nada (mismo criterio que
+	 * {@code PreguntaRepository.eliminarLogico}).
+	 * <p>
+	 * Busca con {@link #findById(Integer)}, que no filtra por eliminado, asi
+	 * que tambien funciona (sin efecto) sobre un candidato ya dado de baja.
+	 *
+	 * @param nroCandidato numero del candidato a dar de baja
+	 */
 	@Override
 	public void eliminarLogico(Integer nroCandidato) {
-		throw new UnsupportedOperationException();
+		findById(nroCandidato)
+			.ifPresent(candidato -> candidato.setEliminado(true));
 	}
 
 }
