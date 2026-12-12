@@ -215,7 +215,7 @@ La operación es **todo o nada**: si el archivo tiene algún error, o un documen
     $r = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/consultor -ContentType 'application/json' -Body '{"usuario":"ADMIN","contrasena":"admin123"}'
     curl.exe -X POST http://localhost:8080/api/candidatos/importar -H "Authorization: Bearer $($r.token)" -F "archivo=@docs/ejemplos/candidatos-ejemplo.csv"
 **Respuesta 200:** `{"cantidadCreados":3,"cantidadActualizados":2,"cantidadEliminados":1}`
-**Respuesta 400** (archivo inválido): `{"status":400,"error":"Bad Request","mensaje":"...","errores":["Línea 3, columna Tipo documento: 'XX' no es válido; valores permitidos: DNI, LE, LC, PP."]}`. **413** si el archivo supera el tamaño máximo.
+**Respuesta 400** (archivo inválido): `{"status":400,"error":"Bad Request","mensaje":"El archivo CSV no es válido. Corrija los errores indicados y vuelva a importar.","errores":["Línea 2, columna Tipo documento: 'XX' no es válido; valores permitidos: DNI, LE, LC, PP."]}`. **413** si el archivo supera el tamaño máximo.
 
 ### CU 20–23 — Preguntas y catálogos de soporte
 - `GET /api/preguntas?competencia=&factor=&nombre=` — Buscar preguntas con filtros combinados (**CU 20**).
