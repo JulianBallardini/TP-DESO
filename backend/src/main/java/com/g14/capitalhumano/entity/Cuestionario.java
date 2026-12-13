@@ -1,6 +1,8 @@
 package com.g14.capitalhumano.entity;
 
-import lombok.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 
@@ -10,9 +12,7 @@ import jakarta.persistence.*;
 @Table(name = "cuestionario")
 @Getter 
 @Setter 
-@NoArgsConstructor 
-@AllArgsConstructor 
-@Builder
+@NoArgsConstructor
 
 public class Cuestionario {
     
@@ -38,7 +38,6 @@ public class Cuestionario {
     private LocalDateTime fechaHoraUltimoIngreso;
 
     @Column(name = "cantidad_accesos", nullable = false)
-    @Builder.Default
     private Integer cantidadAccesos = 0;
 
     @Column(name = "maximo_accesos")
@@ -57,4 +56,73 @@ public class Cuestionario {
 		        nullable = false
 		   )
 	private Evaluacion evaluacion;
+
+    // Patrón Builder: permite crear un Cuestionario cargando solo los datos necesarios.
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public static class Builder {
+
+        private final Cuestionario cuestionario = new Cuestionario();
+
+        public Builder idCuestionario(Integer idCuestionario) {
+            cuestionario.idCuestionario = idCuestionario;
+            return this;
+        }
+
+        public Builder clave(String clave) {
+            cuestionario.clave = clave;
+            return this;
+        }
+
+        public Builder estado(EstadoCuestionario estado) {
+            cuestionario.estado = estado;
+            return this;
+        }
+
+        public Builder fechaHoraInicio(LocalDateTime fechaHoraInicio) {
+            cuestionario.fechaHoraInicio = fechaHoraInicio;
+            return this;
+        }
+
+        public Builder fechaHoraFin(LocalDateTime fechaHoraFin) {
+            cuestionario.fechaHoraFin = fechaHoraFin;
+            return this;
+        }
+
+        public Builder fechaHoraUltimoIngreso(LocalDateTime fechaHoraUltimoIngreso) {
+            cuestionario.fechaHoraUltimoIngreso = fechaHoraUltimoIngreso;
+            return this;
+        }
+
+        public Builder cantidadAccesos(Integer cantidadAccesos) {
+            cuestionario.cantidadAccesos = cantidadAccesos;
+            return this;
+        }
+
+        public Builder maximoAccesos(Integer maximoAccesos) {
+            cuestionario.maximoAccesos = maximoAccesos;
+            return this;
+        }
+
+        public Builder tiempoMaximo(Integer tiempoMaximo) {
+            cuestionario.tiempoMaximo = tiempoMaximo;
+            return this;
+        }
+
+        public Builder candidato(Candidato candidato) {
+            cuestionario.candidato = candidato;
+            return this;
+        }
+
+        public Builder evaluacion(Evaluacion evaluacion) {
+            cuestionario.evaluacion = evaluacion;
+            return this;
+        }
+
+        public Cuestionario build() {
+            return cuestionario;
+        }
+    }
 }

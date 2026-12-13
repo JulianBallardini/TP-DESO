@@ -88,4 +88,24 @@ class CompetenciaRepositoryTest {
 			recuperada.isEmpty()
 		);
 	}
+
+	@Test
+	void debeVerificarExistenciaCaseInsensitiveInclusoInactivas() {
+		Competencia competencia = new Competencia();
+		competencia.setCodigo("COMP_UNQ");
+		competencia.setNombre("ANALISIS FUNCIONAL");
+		competencia.setDescripcion("TEST");
+		competencia.setActivo(true);
+		repository.guardar(competencia);
+
+		assertTrue(repository.existePorCodigo("comp_unq"));
+		assertTrue(repository.existePorNombre("analisis funcional"));
+		assertFalse(repository.existePorNombreExcluyendoCodigo("analisis funcional", "comp_unq"));
+		assertTrue(repository.existePorNombreExcluyendoCodigo("analisis funcional", "OTRO_COD"));
+
+		repository.eliminarLogico("COMP_UNQ");
+
+		assertTrue(repository.existePorCodigo("comp_unq"));
+		assertTrue(repository.existePorNombre("analisis funcional"));
+	}
 }

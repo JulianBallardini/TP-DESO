@@ -128,4 +128,52 @@ public class FactorRepository implements IFactorDAO {
 				)
 			.getResultList();
 	}
+
+	@Override 
+	public boolean existeFactorConCodigo(String codigo) {
+		return !entityManager.createQuery( //Compara sin importar espacios ni mayusculas
+			"""
+			SELECT f.codigo
+			FROM Factor f
+			WHERE UPPER(TRIM(f.codigo)) = UPPER(TRIM(:codigo)) 
+			""",
+			String.class)
+			.setParameter("codigo", codigo)
+			.setMaxResults(1)
+			.getResultList()
+			.isEmpty();
+	}
+
+	@Override 
+	public boolean existeFactorConNombre(String nombre) {
+		return !entityManager.createQuery( //Compara sin importar espacios ni mayusculas
+			"""
+			SELECT f.nombre
+			FROM Factor f
+			WHERE UPPER(TRIM(f.nombre)) = UPPER(TRIM(:nombre))
+			""",
+			String.class)
+			.setParameter("nombre", nombre)
+			.setMaxResults(1)
+			.getResultList()
+			.isEmpty();
+	}
+
+	@Override 
+	public boolean existeNroOrdenEnCompetencia(String codigoCompetencia, int nroOrden) {
+		return !entityManager.createQuery( //Compara sin importar espacios ni mayusculas
+			"""
+			SELECT f.nroOrden
+			FROM Factor f
+			WHERE UPPER(TRIM(f.competencia.codigo)) = UPPER(TRIM(:codigoCompetencia))
+			AND f.nroOrden = :nroOrden
+			AND f.activo = true
+			""",
+			Integer.class)
+			.setParameter("codigoCompetencia", codigoCompetencia)
+			.setParameter("nroOrden", nroOrden)
+			.setMaxResults(1)
+			.getResultList()
+			.isEmpty();
+	}
 }

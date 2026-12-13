@@ -15,17 +15,27 @@ export class ApiError extends Error {
 
     // Todos los errores por campo, o {} si no hay
     get errores(): Record<string, string> {
-        return this.body?.errores ?? {};
+        if (!this.body?.errores || Array.isArray(this.body.errores)) {
+            return {};
+        }
+        return this.body.errores;
+    }
+
+    // Lista de errores de validación (p. ej. importación CSV)
+    get erroresLista(): string[] {
+        return Array.isArray(this.body?.errores) ? this.body.errores : [];
     }
 }
 
 export async function apiFetchRespuesta(path: string, options: RequestInit = {}): Promise<Response> {
     const token = obtenerToken();
+    const esFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
 
     const res = await fetch(`${API_URL}${path}`, {
         ...options,
+        cache: options.cache ?? "no-store",
         headers: {
-            "Content-Type": "application/json",
+            ...(esFormData ? {} : { "Content-Type": "application/json" }),
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...options.headers,
         },

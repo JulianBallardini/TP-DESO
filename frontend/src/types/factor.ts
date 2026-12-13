@@ -6,6 +6,5 @@ export interface FactorDTO {
     nroOrden: number;
     activo: boolean | null;
     nombreCompetencia: string;
-    idCompetencia?: number;
     codigoCompetencia?: string;
 }

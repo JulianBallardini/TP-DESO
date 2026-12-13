@@ -14,7 +14,11 @@ public interface IPuestoDAO {
 	);
 
 	Puesto findById(int puestoId);
-	
+
+	boolean existePorCodigo(String codigo);
+
+	boolean existePorNombre(String nombre);
+
 	void guardar(Puesto puesto);
 
 	void actualizar(Puesto puesto);

@@ -11,11 +11,17 @@ public interface ICompetenciaDAO {
 
 	Optional<Competencia> findByCodigo(String codigo);
 
+	boolean existePorCodigo(String codigo);
+
+	boolean existePorNombre(String nombre);
+
+	boolean existePorNombreExcluyendoCodigo(String nombre, String codigo);
+
 	void guardar(Competencia competencia);
 
 	void actualizar(Competencia competencia);
 
 	void eliminarLogico(String codigo);
-        
+
 	boolean validarEnUso(String codigo);
 }

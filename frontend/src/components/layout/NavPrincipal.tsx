@@ -11,13 +11,17 @@ import {
 import { cerrarSesion } from "@/services/authService";
 
 const NAV_LINKS_CONSULTOR = [
-  { href: "/consultores/evaluar-candidatos", label: "Evaluar Candidatos" },
-  { href: "/consultores/preguntas", label: "Gestionar Preguntas" },
+  { href: "/consultores/candidatos/importar", label: "Candidatos" },
+  { href: "/consultores/puestos", label: "Puestos" },
+  { href: "/consultores/competencias", label: "Competencias" },
+  { href: "/consultores/opciones-respuesta", label: "Opciones" },
+  { href: "/consultores/preguntas", label: "Preguntas" },
+  { href: "/consultores/evaluar-candidatos", label: "Evaluar" },
   { href: "/consultores/orden-merito", label: "Orden de Mérito" },
 ];
 
 const LINK_BASE =
-  "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400";
+  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400";
 
 function claseLink(activo: boolean): string {
   return activo
@@ -89,7 +93,7 @@ export function NavPrincipal() {
   return (
     <>
       {/* Desktop */}
-      <nav aria-label="Navegación principal" className="hidden items-center gap-1.5 md:flex">
+      <nav aria-label="Navegación principal" className="hidden items-center gap-1 lg:flex">
         {NAV_LINKS_CONSULTOR.map((item) => {
           const activo = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
@@ -125,7 +129,7 @@ export function NavPrincipal() {
         aria-controls="menu-movil"
         aria-label={abierto ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
         onClick={() => setAbierto((v) => !v)}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 md:hidden"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 lg:hidden"
       >
         <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden>
           {abierto ? (
@@ -141,7 +145,7 @@ export function NavPrincipal() {
         <nav
           id="menu-movil"
           aria-label="Navegación móvil"
-          className="w-full border-t border-slate-100 pt-2 md:hidden"
+          className="w-full border-t border-slate-100 pt-2 lg:hidden"
         >
           <ul className="flex flex-col gap-1">
             {NAV_LINKS_CONSULTOR.map((item) => {

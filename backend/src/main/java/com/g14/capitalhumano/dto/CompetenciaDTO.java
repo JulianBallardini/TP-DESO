@@ -10,7 +10,6 @@ import lombok.*;
 
 public class CompetenciaDTO {
     
-    private Integer id;
     private String codigo;
     private String nombre;
     private String descripcion;

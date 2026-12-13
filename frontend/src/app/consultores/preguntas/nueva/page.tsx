@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { DialogoMensaje } from "@/components/ui/DialogoMensaje";
+import ModalGenerarPreguntaIA from "@/features/preguntas/ModalGenerarPreguntaIA";
 import {
   BOTON_CANCELAR,
   BOTON_NEUTRO,
@@ -22,6 +23,7 @@ import { crearPregunta, PreguntaDuplicadaError } from "@/services/preguntaServic
 import type { CompetenciaDTO } from "@/types/competencia";
 import type { FactorDTO } from "@/types/factor";
 import type { OpcionRespuestaDTO } from "@/types/opcionRespuesta";
+import type { PreguntaDTO } from "@/types/pregunta";
 
 interface ErroresForm {
   competencia?: string;
@@ -72,7 +74,7 @@ function AltaPreguntaContenido() {
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [creada, setCreada] = useState<string | null>(null);
-  const [avisoIANoDisponible, setAvisoIANoDisponible] = useState(false);
+  const [modalIAAbierto, setModalIAAbierto] = useState(false);
 
   useEffect(() => {
     Promise.all([listarCompetenciasCatalogo(), listarOpcionesRespuesta()])
@@ -131,6 +133,42 @@ function AltaPreguntaContenido() {
     setErrores({});
     setErrorGeneral(null);
     setCreada(null);
+  }
+
+  async function aplicarPreguntaGenerada(pregunta: PreguntaDTO) {
+    setModalIAAbierto(false);
+    setErrores({});
+    setErrorGeneral(null);
+
+    try {
+      const facs = await listarFactoresDeCompetencia(pregunta.codigoCompetencia);
+      setFactores(facs);
+    } catch {
+      setFactores([]);
+    }
+
+    setCodigoCompetencia(pregunta.codigoCompetencia);
+    setCodigoFactor(pregunta.codigoFactor);
+    setNombre(pregunta.nombre.toUpperCase());
+    setTextoPregunta(pregunta.textoPregunta.toUpperCase());
+    setDescripcion((pregunta.descripcion ?? "").toUpperCase());
+
+    const opcionIdStr = String(pregunta.idOpcionRespuesta);
+    setIdOpcionRespuesta(opcionIdStr);
+
+    const opcion = opcionesRespuesta.find((o) => o.id === pregunta.idOpcionRespuesta);
+    if (opcion) {
+      const itemsOrdenados = [...opcion.items].sort((a, b) => a.orden - b.orden);
+      setPonderaciones(
+        itemsOrdenados.map((item) => {
+          const op = pregunta.opcionesPregunta.find((p) => p.orden === item.orden);
+          return op ? String(op.ponderacion) : "";
+        }),
+      );
+    } else {
+      const ordenadas = [...pregunta.opcionesPregunta].sort((a, b) => a.orden - b.orden);
+      setPonderaciones(ordenadas.map((o) => String(o.ponderacion)));
+    }
   }
 
   async function guardar() {
@@ -384,9 +422,8 @@ function AltaPreguntaContenido() {
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
             <button
               type="button"
-              aria-disabled="true"
-              className={`${BOTON_NEUTRO} cursor-not-allowed opacity-50 hover:bg-white`}
-              onClick={() => setAvisoIANoDisponible(true)}
+              className={BOTON_NEUTRO}
+              onClick={() => setModalIAAbierto(true)}
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
                 <path
@@ -419,12 +456,15 @@ function AltaPreguntaContenido() {
         </div>
       </section>
 
-      {avisoIANoDisponible && (
-        <DialogoMensaje
-          tipo="advertencia"
-          titulo="Advertencia"
-          texto="Esta funcionalidad no se encuentra disponible por el momento."
-          onAceptar={() => setAvisoIANoDisponible(false)}
+      {modalIAAbierto && (
+        <ModalGenerarPreguntaIA
+          competencias={competencias}
+          codigoCompetenciaInicial={codigoCompetencia}
+          codigoFactorInicial={codigoFactor}
+          descripcionContexto={descripcion}
+          idOpcionRespuestaPreferida={idOpcionRespuesta ? Number(idOpcionRespuesta) : undefined}
+          onGenerada={(pregunta) => void aplicarPreguntaGenerada(pregunta)}
+          onCancelar={() => setModalIAAbierto(false)}
         />
       )}
 
