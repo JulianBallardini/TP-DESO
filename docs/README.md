@@ -5,10 +5,12 @@ Los diagramas conservan sus archivos originales. Los PDF permiten consultarlos y
 | Material | Archivo |
 | --- | --- |
 | DER corregido | [PDF](der/DER-Grupo30%20(corregido).pdf) · [PlantUML](der/DER-Grupo30%20(corregido).puml) |
-| Diagrama de clases corregido | [PDF](diagramas/clases/diagramaClases-Grupo30%20(corregido).pdf) · [PlantUML](diagramas/clases/diagramaClases-Grupo30%20(corregido).puml) |
-| Secuencia CU020 | [Imagen](diagramas/secuencia/CU020.png) |
-| Secuencia CU021 | [Imagen corregida](diagramas/secuencia/CU021%20-%20CORREGIDO.png) |
-| Secuencia CU025 | [Imagen corregida](diagramas/secuencia/CU025%20(Corregido).png) |
+| Diagrama de clases corregido | [PDF](diagramas/clases/diagramaClases-Grupo30%20(corregido).pdf) · [SVG](diagramas/clases/DiagramaClases.svg) · [PlantUML](diagramas/clases/diagramaClases-Grupo30%20(corregido).puml) |
+| Secuencia CU020 | [Imagen](diagramas/secuencia/DiagramasDeSecActualizados-CU020.drawio.png) · [XML](diagramas/secuencia/SEC%20-%20CU020.drawio.xml) |
+| Secuencia CU021 | [Imagen](diagramas/secuencia/DiagramasDeSecActualizados-CU021.drawio.png) · [XML](diagramas/secuencia/SEC%20-%20CU021.drawio.xml) |
+| Secuencia CU025 | [Imagen](diagramas/secuencia/DiagramasDeSecActualizados-CU025.drawio.png) · [XML](diagramas/secuencia/SEC%20-%20CU025.drawio.xml) |
+| Secuencia CU026 | [Imagen](diagramas/secuencia/DiagramasDeSecActualizados-CU026.drawio.png) · [XML](diagramas/secuencia/SEC%20-%20CU026.drawio.xml) |
+| Secuencia CU028 | [Imagen](diagramas/secuencia/DiagramasDeSecActualizados-CU028.drawio.png) · [XML](diagramas/secuencia/SEC%20-%20CU028.drawio.xml) |
 | Devolución de etapa 4 | [Correcciones](entregas/etapa-4/correcciones_grupo30_etapa4.md) |
 | Devolución de etapa 5 | [Correcciones](entregas/etapa-5/correcciones_etapa5_grupo30.md) |
 | Enunciado y CUs | [Enunciado TP 2026](casos-de-uso/Enunciado-del-TP-2026-de-Diseo-de-Sistemas-v20263---Gestin-de-Evaluaciones-de-Pe.md) |
