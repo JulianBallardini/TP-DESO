@@ -1,5 +1,5 @@
-export interface ItemOpcionRespuestaDTO{
+export interface ItemOpcionRespuestaDTO {
     orden: number;
     descripcion: string;
-
+    ordenOriginal?: number;
 }

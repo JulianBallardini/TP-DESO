@@ -120,6 +120,16 @@ function AltaCompetenciaContenido() {
       setCreada(resultado);
     } catch (err) {
       if (err instanceof CompetenciaDuplicadaError) {
+        const campo = err.campo.toLowerCase();
+        setErrores((prev) => ({
+          ...prev,
+          ...(campo === "codigo" || campo === "codigo y nombre" || campo === "ambos"
+            ? { codigo: "Código ya registrado." }
+            : {}),
+          ...(campo === "nombre" || campo === "codigo y nombre" || campo === "ambos"
+            ? { nombre: "Nombre ya registrado." }
+            : {}),
+        }));
         setErrorDialogo(err.message);
       } else {
         setErrorDialogo(

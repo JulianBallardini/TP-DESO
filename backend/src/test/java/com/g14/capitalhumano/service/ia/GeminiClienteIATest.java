@@ -37,7 +37,7 @@ class GeminiClienteIATest {
                 RestClient.builder().baseUrl("https://generativelanguage.googleapis.com").build(),
                 objectMapper,
                 "",
-                "gemini-2.5-flash"
+                "gemini-3.5-flash-lite"
         );
 
         assertThatThrownBy(() -> cliente.generarPregunta(contextoEjemplo()))
@@ -67,7 +67,7 @@ class GeminiClienteIATest {
                 }
                 """;
 
-        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"))
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("x-goog-api-key", "test-key"))
                 .andRespond(withSuccess(geminiJson, MediaType.APPLICATION_JSON));
@@ -76,7 +76,7 @@ class GeminiClienteIATest {
                 builder.build(),
                 objectMapper,
                 "test-key",
-                "gemini-2.5-flash"
+                "gemini-3.5-flash-lite"
         );
 
         PreguntaDTO dto = cliente.generarPregunta(contextoEjemplo());
@@ -97,7 +97,7 @@ class GeminiClienteIATest {
                 .baseUrl("https://generativelanguage.googleapis.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
-        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"))
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withServerError());
 
@@ -105,7 +105,7 @@ class GeminiClienteIATest {
                 builder.build(),
                 objectMapper,
                 "test-key",
-                "gemini-2.5-flash"
+                "gemini-3.5-flash-lite"
         );
 
         assertThatThrownBy(() -> cliente.generarPregunta(contextoEjemplo()))

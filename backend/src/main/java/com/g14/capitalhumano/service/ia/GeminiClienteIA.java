@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -42,14 +43,18 @@ public class GeminiClienteIA implements ClienteIA {
 
     @Autowired
     public GeminiClienteIA(
-            RestClient.Builder restClientBuilder,
+            ObjectProvider<RestClient.Builder> restClientBuilderProvider,
             ObjectMapper objectMapper,
             @Value("${app.ia.gemini.api-key:}") String apiKey,
-            @Value("${app.ia.gemini.model:gemini-2.5-flash}") String model,
+            @Value("${app.ia.gemini.model:gemini-3.5-flash-lite}") String model,
             @Value("${app.ia.gemini.base-url:https://generativelanguage.googleapis.com}") String baseUrl,
             @Value("${app.ia.gemini.timeout-ms:15000}") long timeoutMs) {
         this(
-                construirRestClient(restClientBuilder, baseUrl, timeoutMs),
+                construirRestClient(
+                        restClientBuilderProvider.getIfAvailable(RestClient::builder),
+                        baseUrl,
+                        timeoutMs
+                ),
                 objectMapper,
                 apiKey,
                 model
@@ -64,7 +69,7 @@ public class GeminiClienteIA implements ClienteIA {
         this.restClient = restClient;
         this.objectMapper = objectMapper;
         this.apiKey = apiKey != null ? apiKey.trim() : "";
-        this.model = StringUtils.hasText(model) ? model.trim() : "gemini-2.5-flash";
+        this.model = StringUtils.hasText(model) ? model.trim() : "gemini-3.5-flash-lite";
     }
 
     private static RestClient construirRestClient(

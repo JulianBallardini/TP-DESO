@@ -4,5 +4,5 @@ export interface ErrorResponseDTO {
     mensaje: string;
     campo?: string;
     motivo?: string;
-    errores?: Record<string, string>; // solo viene en errores de validación (400)
+    errores?: Record<string, string> | string[]; // mapa en validación general o lista en CU 06
 }
