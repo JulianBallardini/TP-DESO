@@ -49,7 +49,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 - [x] Documentación OpenAPI / Swagger UI en el backend y endpoints de ejemplo en este README.
 - [x] Suite de 29 clases de prueba en `backend/src/test/` (incluye tests unitarios de CU 06, CU 09, CU 13 y CU 17) con JaCoCo configurado en `backend/pom.xml` (≥ 80% de cobertura en la capa `service/`).
 - [x] Diagramas de clases, secuencia y DER en [`docs/`](docs/README.md).
-- [x] *(Opcional)* **CU 33 (Generar pregunta con IA):** implementado con Google Gemini API (`GEMINI_API_KEY`, modelo por defecto `gemini-3.5-flash-lite`) o modo local `APP_IA_MOCK=true`.
+- [x] *(Opcional)* **CU 33 (Generar pregunta con IA):** implementado con modo mock local activado por defecto (`app.ia.mock=true`) y soporte para Google Gemini API configurando `.env` con `GEMINI_API_KEY` y `APP_IA_MOCK=false` (modelo por defecto `gemini-3.5-flash-lite`).
 
 ### Mejoras opcionales de entrega
 
@@ -133,8 +133,7 @@ TP-DESO/
 │       ├── services/        # Servicios HTTP hacia la API REST
 │       └── types/           # Tipos TypeScript alineados con los DTOs
 ├── database/
-│   ├── docker-compose.yml   # Servicios postgres y pgadmin
-│   └── scripts/             # Carpeta destinada a scripts SQL de entrega
+│   └── docker-compose.yml   # Servicios postgres y pgadmin (los scripts SQL oficiales están en backend/src/main/resources/)
 ├── docs/                    # Enunciados, DER, diagramas de clases, secuencia, entregas y pruebas
 ├── .env.example             # Plantilla de variables de entorno para IA (CU 33)
 ├── GUIA_EJECUCION.md
@@ -163,17 +162,50 @@ docker compose up -d postgres
 
 > **Nota:** Con la configuración actual (`spring.docker.compose.enabled=true`, `spring.jpa.hibernate.ddl-auto=validate` y `spring.sql.init.mode=always`), al iniciar el backend se levanta automáticamente el contenedor `postgres` (con Docker en ejecución), se recrean las tablas con `schema.sql`, se cargan los datos de `data.sql` y Hibernate valida que las entidades coincidan con las tablas.
 
-### 2. Backend (Spring Boot)
+#### Ejecutar scripts de esquema y seed manualmente
 
-*(Opcional — para habilitar **CU 33: Generar pregunta con IA** con Google Gemini)* copiar `.env.example` a `.env` en la raíz del proyecto y completar `GEMINI_API_KEY` (Spring Boot lo carga automáticamente vía `spring.config.import`; para usar el generador local sin conexión, definir `APP_IA_MOCK=true`):
+Si querés correr la creación de tablas ([`schema.sql`](backend/src/main/resources/schema.sql)) y el seed inicial ([`data.sql`](backend/src/main/resources/data.sql)) manualmente contra el contenedor `tp-postgres` ya levantado:
+
+- **Linux / macOS:**
 
 ```bash
-cp .env.example .env
-# Editar .env:
-# GEMINI_API_KEY=tu_api_key_de_ai_studio
-# GEMINI_MODEL=gemini-3.5-flash-lite
-# APP_IA_MOCK=false
+docker exec -i tp-postgres psql -U postgres -d capital_humano < backend/src/main/resources/schema.sql
+docker exec -i tp-postgres psql -U postgres -d capital_humano < backend/src/main/resources/data.sql
 ```
+
+- **Windows (PowerShell):**
+
+```powershell
+Get-Content -Raw backend/src/main/resources/schema.sql | docker exec -i tp-postgres psql -U postgres -d capital_humano
+Get-Content -Raw backend/src/main/resources/data.sql | docker exec -i tp-postgres psql -U postgres -d capital_humano
+```
+
+### 2. Backend (Spring Boot)
+
+#### Configuración de IA — CU 33 (modo mock por defecto)
+
+Por defecto, el backend arranca con el **modo mock activado** (`app.ia.mock=${APP_IA_MOCK:true}` en [`application.properties`](backend/src/main/resources/application.properties)), por lo que **CU 33 (Generar pregunta con IA)** funciona sin necesidad de crear `.env` ni contar con una API key.
+
+Si querés **desactivar el mock** y usar la API real de Google Gemini:
+
+1. Copiá [`.env.example`](.env.example) a `.env` en la raíz del proyecto:
+   - Linux / macOS:
+     ```bash
+     cp .env.example .env
+     ```
+   - Windows (PowerShell):
+     ```powershell
+     Copy-Item .env.example .env
+     ```
+2. Editá `.env`, completá `GEMINI_API_KEY` con tu clave de Google AI Studio y asegurá `APP_IA_MOCK=false`:
+   ```env
+   GEMINI_API_KEY=tu_api_key_de_ai_studio
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   APP_IA_MOCK=false
+   ```
+3. Reiniciá el backend (Spring Boot carga `.env` automáticamente vía `spring.config.import`).
+
+Para volver a activar el modo mock, definí `APP_IA_MOCK=true` en `.env` (o eliminá el archivo `.env`).
 
 En Linux / macOS:
 
@@ -303,12 +335,28 @@ Cobertura de líneas solo con tests unitarios (Mockito), sin base de datos:
 ## Endpoints REST por Caso de Uso
 
 Base URL local: `http://localhost:8080` (documentación interactiva en `/swagger-ui.html`).
+Todos los endpoints protegidos requieren el header `Authorization: Bearer <TOKEN>` obtenido en **CU 01**.
 
 ### CU 01 — Autenticar usuario
 - `POST /api/auth/consultor` — Login de consultor (devuelve JWT).
 - `POST /api/auth/candidato` — Login de candidato por documento y clave (devuelve JWT).
 - `POST /api/auth/logout` — Cierre de sesión.
 - `GET /api/auth/me` — Datos del usuario autenticado.
+
+  Ejemplo de login de consultor:
+  ```bash
+  curl -X POST http://localhost:8080/api/auth/consultor \
+    -H "Content-Type: application/json" \
+    -d '{"usuario":"ADMIN","contrasena":"admin123"}'
+  ```
+  Con el `token` devuelto, enviarlo en los endpoints protegidos: `-H "Authorization: Bearer <TOKEN>"`.
+
+  Ejemplo de login de candidato:
+  ```bash
+  curl -X POST http://localhost:8080/api/auth/candidato \
+    -H "Content-Type: application/json" \
+    -d '{"tipoDocumento":"DNI","nroDocumento":"38101010","clave":"ACTIVO01"}'
+  ```
 
 ### CU 06 — Importar candidatos
 - `POST /api/candidatos/importar` — Importa candidatos desde un CSV (**CU 06**). Requiere token de consultor. Cuerpo `multipart/form-data` con el campo `archivo` (extensión `.csv`, hasta 5 MB).
@@ -347,6 +395,14 @@ La operación es **todo o nada**: si el archivo tiene algún error, o un documen
 ### CU 13, CU 17 y CU 20–23 — Competencias, factores, preguntas y catálogos de soporte
 - `GET /api/competencias?nombre=` — Buscar/listar competencias activas (**CU 12**).
 - `POST /api/competencias` — Dar de alta una competencia (**CU 13**).
+  Ejemplo de body:
+  ```json
+  {
+    "codigo": "COMP010",
+    "nombre": "NEGOCIACION",
+    "descripcion": "RESOLUCION DE ACUERDOS"
+  }
+  ```
 - `GET /api/competencias/{codigo}/factores` — Listar factores de una competencia.
 - `GET /api/factores?competencia=&nombre=` — Listar factores.
 - `POST /api/factores` — Dar de alta un factor asociado a una competencia (**CU 17**).
@@ -362,6 +418,21 @@ La operación es **todo o nada**: si el archivo tiene algún error, o un documen
   ```
 - `GET /api/preguntas?competencia=&factor=&nombre=` — Buscar preguntas con filtros combinados (**CU 20**).
 - `POST /api/preguntas` — Dar de alta una pregunta (**CU 21**).
+  Ejemplo de body (las ponderaciones deben sumar `10`; `idOpcionRespuesta: 2` corresponde a `VERDADERO_FALSO` en `data.sql`):
+  ```json
+  {
+    "nombre": "GESTION_RIESGOS",
+    "textoPregunta": "IDENTIFICAS Y MITIGAS RIESGOS ANTES DE INICIAR UN SPRINT?",
+    "descripcion": "PREGUNTA DE PRUEBA",
+    "codigoCompetencia": "COMP001",
+    "codigoFactor": "FAC001",
+    "idOpcionRespuesta": 2,
+    "opcionesPregunta": [
+      { "orden": 1, "ponderacion": 10.0 },
+      { "orden": 2, "ponderacion": 0.0 }
+    ]
+  }
+  ```
 - `PUT /api/preguntas/{id}` — Modificar una pregunta (**CU 22**).
 - `DELETE /api/preguntas/{id}` — Baja lógica de una pregunta con auditoría (**CU 23**).
 - `POST /api/preguntas/generar-ia` — Generar borrador editable de pregunta con IA (**CU 33**). Ejemplo de body: `{"codigoCompetencia":"COMP001","codigoFactor":"FAC001"}`.
@@ -369,6 +440,18 @@ La operación es **todo o nada**: si el archivo tiene algún error, o un documen
 ### CU 24, CU 29 (y soporte CU 30–31) — Opciones de respuesta
 - `GET /api/opciones-respuesta?nombre=` — Buscar escalas/opciones de respuesta (**CU 24**).
 - `POST /api/opciones-respuesta` — Dar de alta una opción de respuesta (**CU 29**).
+  Ejemplo de body:
+  ```json
+  {
+    "nombre": "ESCALA_3",
+    "descripcion": "BAJO A ALTO",
+    "items": [
+      { "orden": 1, "descripcion": "BAJO" },
+      { "orden": 2, "descripcion": "MEDIO" },
+      { "orden": 3, "descripcion": "ALTO" }
+    ]
+  }
+  ```
 - `PUT /api/opciones-respuesta/{id}` — Modificar una opción de respuesta.
 - `DELETE /api/opciones-respuesta/{id}` — Baja lógica de una opción de respuesta.
 - `GET /api/opciones-respuesta/{id}/en-uso` — Verificar si la escala está en uso.
@@ -378,17 +461,40 @@ La operación es **todo o nada**: si el archivo tiene algún error, o un documen
 - `POST /api/evaluacion/candidatos/validar` — Validar candidatos sin cuestionario vigente.
 - `GET /api/evaluacion/puestos/{idPuesto}/validar` — Validar que el puesto sea evaluable.
 - `POST /api/evaluacion/{idPuesto}/vista-previa` — Preparar evaluación y vista previa de claves.
-- `POST /api/evaluacion/{idPuesto}/confirmar/{idVista}` — Confirmar evaluación preparada.
+  Ejemplo de body (sobre puesto `idPuesto=2`, `DESARROLLADOR BACKEND`, con candidatos libres `1005` y `1006`):
+  ```json
+  [
+    { "nroCandidato": 1005 },
+    { "nroCandidato": 1006 }
+  ]
+  ```
+- `POST /api/evaluacion/{idPuesto}/confirmar/{idVista}` — Confirmar evaluación preparada (devuelve `{"idEvaluacion": ...}` usando el `id` de la vista previa).
 - `POST /api/evaluacion/{idPuesto}` — Generar evaluación directa.
-- `GET /api/evaluacion/{idEvaluacion}/claves` — Exportar claves de acceso en Excel.
+- `GET /api/evaluacion/{idEvaluacion}/claves` — Exportar claves de acceso en Excel (`.xls`). Ejemplo:
+  ```bash
+  curl -X GET http://localhost:8080/api/evaluacion/1/claves \
+    -H "Authorization: Bearer <TOKEN_CONSULTOR>" \
+    -o claves-evaluacion-1.xls
+  ```
 
 ### CU 26 — Completar cuestionario
 - `GET /api/cuestionario/actual` — Consultar estado e instrucciones del cuestionario del candidato autenticado.
 - `POST /api/cuestionario/iniciar` — Iniciar o reanudar el cuestionario.
 - `GET /api/cuestionario/bloques/{nroBloque}` — Recuperar preguntas del bloque pendiente.
-- `PUT /api/cuestionario/bloques/{nroBloque}` — Guardar respuestas del bloque pendiente.
+- `PUT /api/cuestionario/bloques/{nroBloque}` — Guardar respuestas del bloque pendiente (con token de candidato).
+  Ejemplo de body:
+  ```json
+  [
+    { "idPregCuest": 1, "idOpcionPregunta": 1 }
+  ]
+  ```
 
 ### CU 28 — Emitir orden de mérito (y soporte CU 08)
 - `GET /api/reportes/puestos?codigo=&nombre=&empresa=` — Buscar puestos (**CU 08**).
 - `GET /api/reportes/puestos/{idPuesto}/evaluaciones` — Listar evaluaciones de un puesto.
 - `GET /api/reportes/puestos/{idPuesto}/orden-merito?evaluacionIds=` — Generar orden de mérito (**CU 28**).
+  Ejemplo:
+  ```bash
+  curl -X GET "http://localhost:8080/api/reportes/puestos/1/orden-merito?evaluacionIds=1" \
+    -H "Authorization: Bearer <TOKEN_CONSULTOR>"
+  ```
