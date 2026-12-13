@@ -236,7 +236,7 @@ class ResultadoComparativoDTO <<dto>> {
   - puntajeObtenido : Double
 }
 
-class ResultadoImportacionDTO <<previsto>> {
+class ResultadoImportacionDTO <<dto>> {
   - cantidadCreados : int
   - cantidadActualizados : int
   - cantidadEliminados : int
@@ -377,9 +377,9 @@ interface ICandidatoDAO <<dao>> {
   + buscar(apellido: String, nombre: String, nroCandidato: Integer) : List<Candidato>
   + buscarPorDocumento(tipo: TipoDocumento, nroDocumento: String) : Optional<Candidato>
   + findById(nroCandidato: Integer) : Optional<Candidato>
-  + guardar(candidato: Candidato) : void [pendiente]
-  + actualizar(candidato: Candidato) : void [pendiente]
-  + eliminarLogico(nroCandidato: Integer) : void [pendiente]
+  + guardar(candidato: Candidato) : void
+  + actualizar(candidato: Candidato) : void
+  + eliminarLogico(nroCandidato: Integer) : void
 }
 
 interface IPuestoDAO <<dao>> {
@@ -606,8 +606,10 @@ class GestorReportes <<service>> {
   + exportarResultadosCSV(idPuesto: int, carpeta: String) : void [pendiente]
 }
 
-class ImportadorExportador <<previsto>> {
-  + importarCandidatos(archivo: String) : ResultadoImportacionDTO
+class GestorCandidatos <<service>> {
+  + importarCandidatos(archivo: InputStream) : ResultadoImportacionDTO
+  - validarDocumentosContraLaBase(candidatos: List<Candidato>) : void
+  - copiarDatos(origen: Candidato, destino: Candidato) : void
 }
 
 class ServicioIA <<previsto>> implements IServicioIA {
@@ -623,10 +625,11 @@ class FinalizarCuestionarios <<previsto>> {
   - registrarEjecucion(accion: String) : void
 }
 
-class CandidatoCSVAdapter <<previsto>> implements ICandidatoImportador {
-  + importar(archivo: String) : List<Candidato>
-  - parsearCSV(archivo: String) : List
-  - mapearCandidato(fila: Map) : Candidato
+class CandidatoCSVAdapter <<service>> implements ICandidatoImportador {
+  + importar(archivo: InputStream) : List<Candidato>
+  - parsearCSV(archivo: InputStream, errores: List<String>) : List<Fila>
+  - mapearCandidato(fila: Fila, errores: List<String>) : Optional<Candidato>
+  - detectarDuplicados(leidos: List<CandidatoLeido>, errores: List<String>) : void
 }
 
 class ExportadorResultadosCSV <<previsto>> {
@@ -686,6 +689,10 @@ class ReporteController <<rest>> {
   + buscarPuestos(codigo: String, nombre: String, empresa: String) : ResponseEntity<List<PuestoDTO>>
   + listarEvaluaciones(idPuesto: Integer) : ResponseEntity<List<EvaluacionDTO>>
   + generarOrdenMerito(idPuesto: Integer, evaluacionIds: List<Integer>) : ResponseEntity<List<CandidatoOrdenMeritoDTO>>
+}
+
+class CandidatoController <<rest>> {
+  + importarCandidatos(archivo: MultipartFile) : ResultadoImportacionDTO
 }
 
 class LdapAuthService <<infra>> {
@@ -789,8 +796,8 @@ interface IServicioIA <<previsto>> {
   + generarPregunta(comp: CompetenciaDTO, factor: FactorDTO, opciones: OpcionRespuestaDTO) : PreguntaDTO
 }
 
-interface ICandidatoImportador <<previsto>> {
-  + importar(archivo: String) : List<Candidato>
+interface ICandidatoImportador <<service>> {
+  + importar(archivo: InputStream) : List<Candidato>
 }
 
 ' ============================================================
@@ -938,9 +945,9 @@ GestorReportes ..> EvaluacionDTO : <<arma/devuelve>>
 GestorReportes ..> ResultadoComparativoDTO : <<arma/devuelve>>
 GestorReportes ..> CandidatoOrdenMeritoDTO : <<arma/devuelve>>
 
-ImportadorExportador ..> ICandidatoDAO : <<usa>>
-ImportadorExportador ..> ICandidatoImportador : <<usa>>
-ImportadorExportador ..> ResultadoImportacionDTO : <<arma/devuelve>>
+GestorCandidatos ..> ICandidatoDAO : <<usa>>
+GestorCandidatos ..> ICandidatoImportador : <<usa>>
+GestorCandidatos ..> ResultadoImportacionDTO : <<arma/devuelve>>
 
 FinalizarCuestionarios ..> ICuestionarioDAO : <<usa>>
 FinalizarCuestionarios ..> IRegistroAuditoriaDAO : <<usa>>
@@ -986,7 +993,7 @@ UIReportes ..> EvaluacionDTO : <<muestra>>
 UIReportes ..> ResultadoComparativoDTO : <<renderiza grafico>>
 UIReportes ..> CandidatoOrdenMeritoDTO : <<muestra grilla>>
 
-UIImportarExportar ..> ImportadorExportador : <<usa>>
+UIImportarExportar ..> GestorCandidatos : <<usa>>
 UIImportarExportar ..> ResultadoImportacionDTO : <<muestra estadisticas>>
 UIImportarExportar ..> GestorReportes: <<usa>>
 
@@ -1009,6 +1016,8 @@ CuestionarioController ..> IBloquePreguntasDAO : <<usa>>
 CuestionarioController ..> IConfiguracionSistemaDAO : <<usa>>
 ReporteController ..> GestorReportes : <<usa>>
 ReporteController ..> GestorPuestos : <<usa>>
+CandidatoController ..> GestorCandidatos : <<usa>>
+CandidatoController ..> ResultadoImportacionDTO : <<devuelve>>
 
 ' ============================================================
 ' USO DE ENUMERACIONES
