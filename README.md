@@ -11,7 +11,7 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 - **Base de datos:** PostgreSQL 17 mediante Docker ([`database/docker-compose.yml`](database/docker-compose.yml)), con esquema creado por [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql) (Hibernate solo lo valida con `ddl-auto=validate`) y datos iniciales en [`backend/src/main/resources/data.sql`](backend/src/main/resources/data.sql).
 - **Backend:** API REST en Spring Boot 4.1.3 (Java 21), Spring Data JPA, Spring Security (JWT stateless), Validation, OpenAPI/Swagger, Apache POI, PostgreSQL Driver y Lombok, en el paquete `com.g14.capitalhumano`.
 - **Frontend:** Aplicación web en Next.js 15 (`15.5.29`), React 19 (`19.1.0`), TypeScript 5 y Tailwind CSS 4 en [`frontend/`](frontend/).
-- **Pruebas:** Suite de 18 clases de prueba en `backend/src/test/` (126 ejecuciones documentadas con PostgreSQL) detalladas en [`docs/pruebas-backend-por-capa.md`](docs/pruebas-backend-por-capa.md).
+- **Pruebas:** Suite de 29 clases de prueba en `backend/src/test/` (243 pruebas en total: 194 unitarias/HTTP sin BD y 49 de repositorios e integración con PostgreSQL) detalladas en [`docs/pruebas-backend-por-capa.md`](docs/pruebas-backend-por-capa.md).
 - **Documentación:** Diagramas (DER, clases, secuencia), enunciados y devoluciones en [`docs/README.md`](docs/README.md).
 
 ## Estado de implementación — Casos de Uso (DESO 2026)
@@ -19,51 +19,41 @@ Aplicación full-stack para la gestión y evaluación de candidatos en procesos 
 | CU | Caso de uso | Backend | Frontend | Estado / Notas |
 | --- | --- | --- | --- | --- |
 | **CU 01** | Autenticar usuario | ✅ (`AuthController`, `GestorAutenticacionImpl`, JWT + LDAP simulado) | ✅ (`/login`, requerido) | Completo |
-| **CU 06** | Importar candidatos | ✅ (`CandidatoController`, `GestorCandidatos`, `CandidatoCSVAdapter`) | ❌ (requerido) | Backend completo; falta la pantalla en Next.js |
-| **CU 09** | Dar de alta puesto | ❌ (`GestorPuestos.altaPuesto` lanza `UnsupportedOperationException`, sin `POST`) | ❌ (requerido) | Pendiente (Back + Front) |
+| **CU 06** | Importar candidatos | ✅ (`CandidatoController`, `GestorCandidatos`, `CandidatoCSVAdapter`) | ✅ (`/consultores/candidatos/importar`, requerido) | Completo |
+| **CU 09** | Dar de alta puesto | ✅ (`PuestoController`, `GestorPuestos.altaPuesto`, `POST /api/puestos`) | ✅ (`/consultores/puestos`, `/consultores/puestos/nuevo`, requerido) | Completo |
 | **CU 13** | Dar de alta competencia | ✅ (`CompetenciaController`, `GestorCompetencias`, `POST /api/competencias`) | ✅ (`/consultores/competencias`, `/consultores/competencias/nueva`) | Completo |
-| **CU 17** | Dar de alta factor | ❌ (solo consulta `GET /api/factores` y `GET /api/competencias/{codigo}/factores`) | ➖ (no exigido en mínimo Front) | Pendiente (Back; Front opcional) |
+| **CU 17** | Dar de alta factor | ✅ (`CompetenciaController`, `GestorFactores.altaFactor`, `POST /api/factores`) | ➖ (no exigido en mínimo Front) | Completo (Back; Front opcional) |
 | **CU 20** | Gestionar preguntas | ✅ (`GET /api/preguntas`, filtros combinados) | ✅ (`/consultores/preguntas`, requerido) | Completo |
 | **CU 21** | Dar de alta pregunta | ✅ (`POST /api/preguntas`, cascada competencia/factor y ponderaciones que suman 10) | ✅ (`/consultores/preguntas/nueva`, requerido) | Completo |
 | **CU 22** | Modificar pregunta | ✅ (`PUT /api/preguntas/{id}`) | ✅ (`ModalEditarPregunta`, requerido) | Completo |
 | **CU 23** | Dar de baja pregunta | ✅ (`DELETE /api/preguntas/{id}`, baja lógica con auditoría) | ✅ (`/consultores/preguntas`, requerido) | Completo |
-| **CU 24** | Gestionar opciones de respuesta | ✅ (`GET`, `PUT`, `DELETE /api/opciones-respuesta`, `GestorOpcionesRespuesta`) | ❌ (requerido; hoy solo se consumen en el alta/edición de preguntas) | Parcial (falta Front) |
-| **CU 29** | Dar de alta opción de respuesta | ✅ (`POST /api/opciones-respuesta`, `GestorOpcionesRespuesta.altaOpcion`) | ❌ (requerido) | Parcial (falta Front) |
+| **CU 24** | Gestionar opciones de respuesta | ✅ (`GET`, `PUT`, `DELETE /api/opciones-respuesta`, `GestorOpcionesRespuesta`) | ✅ (`/consultores/opciones-respuesta`, `ModalEditarOpcionRespuesta`, requerido) | Completo |
+| **CU 29** | Dar de alta opción de respuesta | ✅ (`POST /api/opciones-respuesta`, `GestorOpcionesRespuesta.altaOpcion`) | ✅ (`/consultores/opciones-respuesta/nueva`, requerido) | Completo |
 | **CU 25** | Evaluar candidatos | ✅ (`EvaluacionController`, vista previa, confirmación, claves y exportación Excel) | ✅ (`/consultores/evaluar-candidatos`, requerido) | Completo |
 | **CU 26** | Completar cuestionario | ✅ (`CuestionarioController`, bloques, tiempo máximo y control de accesos) | ✅ (`/cuestionario`, requerido) | Completo |
 | **CU 28** | Emitir orden de mérito | ✅ (`ReporteController`, `GestorPuestos.buscarPuestos`, `GestorReportes`) | ✅ (`/consultores/orden-merito`, con impresión, requerido) | Completo |
 | **CU 33** | Generar pregunta con IA *(opcional)* | ✅ (`POST /api/preguntas/generar-ia`, `GestorPreguntas.generarPreguntaConIA`, `GeminiClienteIA` / `MockClienteIA`) | ✅ (`ModalGenerarPreguntaIA` en `/consultores/preguntas/nueva`) | Completo (opcional) |
 
-> **Nota sobre CUs de soporte ya implementados en backend:** búsqueda de puestos (**CU 08**, `GET /api/reportes/puestos`) y modificación/baja de opciones de respuesta (**CU 30/31**, `PUT` y `DELETE /api/opciones-respuesta/{id}`).
+> **Nota sobre CUs de soporte ya implementados:** búsqueda de puestos (**CU 08**, `GET /api/puestos` y `GET /api/reportes/puestos`) y modificación/baja de opciones de respuesta (**CU 30/31**, `PUT` y `DELETE /api/opciones-respuesta/{id}`).
 
 ## Implementado vs. Pendiente (Requisitos del TP DESO)
 
-### Ya implementado (base de DDS)
+### Ya implementado (requisitos mínimos y opcionales)
 
 - [x] Arquitectura en capas con separación entre controladores REST (`controller/`), lógica de negocio (`service/`) y acceso a datos mediante patrón DAO (`dao/` + `repository/`).
-- [x] Base de datos relacional PostgreSQL 17 con Docker Compose y datos iniciales (`backend/src/main/resources/data.sql`).
+- [x] Base de datos relacional PostgreSQL 17 con Docker Compose, esquema DDL ([`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql), validado por Hibernate con `ddl-auto=validate`) y datos iniciales ampliados para probar todos los CUs ([`backend/src/main/resources/data.sql`](backend/src/main/resources/data.sql)).
 - [x] Autenticación con JWT stateless para consultores y candidatos (CU 01).
-- [x] Flujo completo (Back + Front) de CU 01, CU 20, CU 21, CU 22, CU 23, CU 25, CU 26 y CU 28.
-- [x] Backend completo de opciones de respuesta (CU 24, CU 29 y soporte de CU 30/31).
-- [x] Backend de CU 06: importación de candidatos desde CSV (patrón Adapter, todo o nada, con estadística de creados/actualizados/eliminados).
-- [x] Documentación OpenAPI / Swagger UI en el backend.
-- [x] Suite de pruebas unitarias, HTTP, de repositorios e integración (18 clases de prueba en `backend/src/test/`).
+- [x] Flujo completo (Back + Front) de todos los CUs requeridos: **CU 01, CU 06, CU 09, CU 13, CU 20, CU 21, CU 22, CU 23, CU 24, CU 29, CU 25, CU 26 y CU 28**, más soporte de **CU 08** y **CU 30/31**.
+- [x] Backend completo de **CU 17 (Dar de alta factor)** (`POST /api/factores`, `GestorFactores.altaFactor`, pruebas unitarias y de controlador).
+- [x] **Cuatro patrones de diseño:** 4 de 4 implementados (Facade, Builder, Adapter y State). Ver [Patrones de diseño](#patrones-de-diseño).
+- [x] Documentación OpenAPI / Swagger UI en el backend y endpoints de ejemplo en este README.
+- [x] Suite de 29 clases de prueba en `backend/src/test/` (incluye tests unitarios de CU 06, CU 09, CU 13 y CU 17) con JaCoCo configurado en `backend/pom.xml` (≥ 80% de cobertura en la capa `service/`).
 - [x] Diagramas de clases, secuencia y DER en [`docs/`](docs/README.md).
+- [x] *(Opcional)* **CU 33 (Generar pregunta con IA):** implementado con Google Gemini API (`GEMINI_API_KEY`, modelo por defecto `gemini-3.5-flash-lite`) o modo local `APP_IA_MOCK=true`.
 
-### Pendiente para completar DESO
+### Mejoras opcionales de entrega
 
-- [x] Backend y Frontend de **CU 13 (Dar de alta competencia)** (`POST /api/competencias` y `/consultores/competencias/nueva`).
-- [ ] **CU 06 (Importar candidatos) — Frontend:** pantalla en Next.js que consuma `POST /api/candidatos/importar` (el backend ya está implementado).
-- [ ] **CU 09 (Dar de alta puesto):** implementar `GestorPuestos.altaPuesto`, endpoint REST y pantalla en Next.js.
-- [ ] **CU 17 (Dar de alta factor):** implementar servicio/gestor y endpoint `POST` en backend.
-- [ ] **CU 24 y CU 29 en Frontend (Next.js):** construir las pantallas de gestión y alta de opciones de respuesta conectadas a `/api/opciones-respuesta`.
-- [x] **Cuatro patrones de diseño:** 4 de 4 hechos (Facade, Builder, Adapter y State). Ver [Patrones de diseño](#patrones-de-diseño).
-- [x] **Script de creación de tablas (DDL):** [`backend/src/main/resources/schema.sql`](backend/src/main/resources/schema.sql), basado en el DER corregido. Hibernate valida que las entidades coincidan (`ddl-auto=validate`).
-- [ ] **Seed:** ampliar `data.sql` con datos suficientes para probar todos los CUs de DESO.
-- [x] **Cobertura de tests unitarios (≥ 80% en al menos 3 archivos de `service/`):** JaCoCo configurado en `backend/pom.xml`; 8 gestores superan el 80% (ver [Cobertura de tests](#cobertura-de-tests)). Falta agregar tests para los nuevos casos de uso (CU06, CU09).
-- [ ] **Endpoints y documentación final:** completar la sección de endpoints de ejemplo al incorporar CU 06, CU 09, CU 13 y CU 17.
-- [x] *(Opcional)* **CU 33 (Generar pregunta con IA):** implementado con Google Gemini API (`GEMINI_API_KEY`) o modo local `app.ia.mock=true`.
-- [ ] *(Opcional)* Javadoc en clases/métodos y revisión de prácticas valoradas (principios SOLID, `Optional`/Generics/interfaces funcionales/`java.time`, Gitflow o Feature Branch con Conventional Commits).
+- [ ] *(Opcional)* Revisión final de Javadoc en clases/métodos y prácticas valoradas (principios SOLID, `Optional`/Generics/interfaces funcionales/`java.time`, Gitflow o Feature Branch con Conventional Commits).
 
 ## Patrones de diseño
 
@@ -87,6 +77,12 @@ Además del patrón **DAO** (requisito 5: interfaces en `dao/`, implementaciones
 - **Problema:** `Cuestionario` tiene muchos atributos y al crearlo (CU25) solo se cargan algunos.
 - **Solución:** [`Cuestionario`](backend/src/main/java/com/g14/capitalhumano/entity/Cuestionario.java) tiene una clase anidada `Builder` que carga los datos paso a paso: `Cuestionario.builder().clave(...).estado(...).candidato(...).build()`.
 - **Cliente:** `GestorEvaluaciones.crearCuestionario`.
+
+### Adapter — `CandidatoCSVAdapter`
+
+- **Problema:** el formato CSV externo de candidatos (separado por `;`, encabezados propios y validaciones de archivo) no coincide con el modelo de dominio `Candidato` que espera `GestorCandidatos` (CU06).
+- **Solución:** [`ICandidatoImportador`](backend/src/main/java/com/g14/capitalhumano/service/importacion/ICandidatoImportador.java) define el puerto `importar(InputStream)` y [`CandidatoCSVAdapter`](backend/src/main/java/com/g14/capitalhumano/service/importacion/CandidatoCSVAdapter.java) adapta y valida el CSV al dominio.
+- **Cliente:** [`GestorCandidatos`](backend/src/main/java/com/g14/capitalhumano/service/GestorCandidatos.java).
 
 ### State — `EstadoCuestionarioState`
 
@@ -115,7 +111,7 @@ TP-DESO/
 │   ├── src/main/java/com/g14/capitalhumano/
 │   │   ├── autenticacion/   # JWT, SecurityConfig, AuthController, LDAP simulado
 │   │   ├── config/          # OpenAPI / Swagger
-│   │   ├── controller/      # Pregunta, Competencia, OpcionRespuesta, Evaluacion, Cuestionario, Reporte
+│   │   ├── controller/      # Candidato, Puesto, Competencia, Pregunta, OpcionRespuesta, Evaluacion, Cuestionario, Reporte
 │   │   ├── dao/             # Interfaces DAO
 │   │   ├── dto/             # DTOs de entrada/salida
 │   │   ├── entity/          # Entidades JPA
@@ -140,6 +136,7 @@ TP-DESO/
 │   ├── docker-compose.yml   # Servicios postgres y pgadmin
 │   └── scripts/             # Carpeta destinada a scripts SQL de entrega
 ├── docs/                    # Enunciados, DER, diagramas de clases, secuencia, entregas y pruebas
+├── .env.example             # Plantilla de variables de entorno para IA (CU 33)
 ├── GUIA_EJECUCION.md
 └── README.md
 ```
@@ -168,10 +165,14 @@ docker compose up -d postgres
 
 ### 2. Backend (Spring Boot)
 
-*(Opcional — para habilitar **CU 33: Generar pregunta con IA** con Google Gemini)* definir la variable de entorno `GEMINI_API_KEY` antes de iniciar el backend (o iniciar con `--app.ia.mock=true` para usar el generador local sin conexión):
+*(Opcional — para habilitar **CU 33: Generar pregunta con IA** con Google Gemini)* copiar `.env.example` a `.env` en la raíz del proyecto y completar `GEMINI_API_KEY` (Spring Boot lo carga automáticamente vía `spring.config.import`; para usar el generador local sin conexión, definir `APP_IA_MOCK=true`):
 
 ```bash
-export GEMINI_API_KEY="tu_api_key_de_ai_studio"
+cp .env.example .env
+# Editar .env:
+# GEMINI_API_KEY=tu_api_key_de_ai_studio
+# GEMINI_MODEL=gemini-3.5-flash-lite
+# APP_IA_MOCK=false
 ```
 
 En Linux / macOS:
@@ -277,7 +278,7 @@ Con la base de datos PostgreSQL levantada, ejecutar desde `backend/`:
 - **Windows (PowerShell / CMD):**
   ```cmd
   .\mvnw.cmd test
-  ``` 
+  ```
   Las pruebas del CU 06 que no usan base de datos se pueden correr solas, sin Docker:
     .\mvnw.cmd '-Dtest=CandidatoCSVAdapterTest,GestorCandidatosTest' test
 Maven guarda los reportes por clase en `backend/target/surefire-reports`. El detalle de los casos por capa se encuentra en [`docs/pruebas-backend-por-capa.md`](docs/pruebas-backend-por-capa.md).
@@ -326,11 +327,39 @@ La operación es **todo o nada**: si el archivo tiene algún error, o un documen
 **Respuesta 200:** `{"cantidadCreados":3,"cantidadActualizados":2,"cantidadEliminados":1}`
 **Respuesta 400** (archivo inválido): `{"status":400,"error":"Bad Request","mensaje":"El archivo CSV no es válido. Corrija los errores indicados y vuelva a importar.","errores":["Línea 2, columna Tipo documento: 'XX' no es válido; valores permitidos: DNI, LE, LC, PP."]}`. **413** si el archivo supera el tamaño máximo.
 
-### CU 13 y CU 20–23 — Competencias, preguntas y catálogos de soporte
+### CU 09 — Dar de alta puesto (y búsqueda CU 08)
+- `GET /api/puestos?codigo=&nombre=&empresa=` — Buscar puestos activos (requiere al menos un criterio).
+- `POST /api/puestos` — Dar de alta un puesto con sus competencias y ponderaciones mínimas (**CU 09**).
+  Ejemplo de body:
+  ```json
+  {
+    "codigo": "P010",
+    "nombre": "INGENIERO DEVOPS",
+    "descripcion": "AUTOMATIZACION CI/CD",
+    "empresa": "WAYNE ENTERPRISES",
+    "caracteristicas": [
+      { "codigoCompetencia": "COMP001", "ponderacionMinima": 7.0 },
+      { "codigoCompetencia": "COMP003", "ponderacionMinima": 8.0 }
+    ]
+  }
+  ```
+
+### CU 13, CU 17 y CU 20–23 — Competencias, factores, preguntas y catálogos de soporte
 - `GET /api/competencias?nombre=` — Buscar/listar competencias activas (**CU 12**).
 - `POST /api/competencias` — Dar de alta una competencia (**CU 13**).
 - `GET /api/competencias/{codigo}/factores` — Listar factores de una competencia.
 - `GET /api/factores?competencia=&nombre=` — Listar factores.
+- `POST /api/factores` — Dar de alta un factor asociado a una competencia (**CU 17**).
+  Ejemplo de body:
+  ```json
+  {
+    "codigo": "FAC099",
+    "nombre": "ADAPTABILIDAD",
+    "descripcion": "AJUSTE AL CAMBIO",
+    "nroOrden": 3,
+    "codigoCompetencia": "COMP003"
+  }
+  ```
 - `GET /api/preguntas?competencia=&factor=&nombre=` — Buscar preguntas con filtros combinados (**CU 20**).
 - `POST /api/preguntas` — Dar de alta una pregunta (**CU 21**).
 - `PUT /api/preguntas/{id}` — Modificar una pregunta (**CU 22**).
@@ -363,7 +392,3 @@ La operación es **todo o nada**: si el archivo tiene algún error, o un documen
 - `GET /api/reportes/puestos?codigo=&nombre=&empresa=` — Buscar puestos (**CU 08**).
 - `GET /api/reportes/puestos/{idPuesto}/evaluaciones` — Listar evaluaciones de un puesto.
 - `GET /api/reportes/puestos/{idPuesto}/orden-merito?evaluacionIds=` — Generar orden de mérito (**CU 28**).
-
-### Casos de uso pendientes de definir/implementar en la API
-- **CU 09:** Dar de alta puesto.
-- **CU 17:** Dar de alta factor.
